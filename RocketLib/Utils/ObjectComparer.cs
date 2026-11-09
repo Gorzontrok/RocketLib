@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
+using System.Globalization;
 using System.Reflection;
+using System.Text;
 using UnityEngine;
 
 namespace RocketLib.Utils
@@ -95,13 +96,97 @@ namespace RocketLib.Utils
         public static List<Difference> Compare<T>(T obj1, T obj2)
         {
             HashSet<ObjectPair> visitedPairs = new HashSet<ObjectPair>();
-            return CompareInternal(obj1, obj2, "", 0, visitedPairs);
+            AccessPath root = new AccessPath { Code = "this", StaticType = typeof(T), IsThis = true };
+            return CompareInternal(obj1, obj2, "", 0, visitedPairs, root);
+        }
+
+        private class AccessPath
+        {
+            public string Code;
+            public Type StaticType;
+            public bool IsThis;
+            public bool IsVariable;
+            public bool Assignable;
+        }
+
+        private static AccessPath MemberAccess(AccessPath parent, MemberInfo member)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            bool containerWritable = !parent.StaticType.IsValueType || parent.IsVariable;
+            string code = parent.Code + "." + member.Name;
+
+            FieldInfo field = member as FieldInfo;
+            if (field != null)
+            {
+                if (!field.DeclaringType.IsAssignableFrom(parent.StaticType))
+                {
+                    return null;
+                }
+                bool writable = containerWritable && !field.IsInitOnly;
+                return new AccessPath { Code = code, StaticType = field.FieldType, IsVariable = writable, Assignable = writable };
+            }
+
+            PropertyInfo prop = (PropertyInfo)member;
+            MethodInfo getter = prop.GetGetMethod(true);
+            if (getter == null || !getter.GetBaseDefinition().DeclaringType.IsAssignableFrom(parent.StaticType) || !CanReach(getter, parent.IsThis))
+            {
+                return null;
+            }
+            MethodInfo setter = prop.GetSetMethod(true);
+            return new AccessPath
+            {
+                Code = code,
+                StaticType = prop.PropertyType,
+                Assignable = containerWritable && setter != null && CanReach(setter, parent.IsThis)
+            };
+        }
+
+        private static AccessPath ElementAccess(AccessPath parent, int index)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            string code = $"{parent.Code}[{index}]";
+            Type type = parent.StaticType;
+            if (type.IsArray)
+            {
+                return new AccessPath { Code = code, StaticType = type.GetElementType(), IsVariable = true, Assignable = true };
+            }
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+            {
+                return new AccessPath { Code = code, StaticType = type.GetGenericArguments()[0], Assignable = true };
+            }
+            return null;
+        }
+
+        private static bool CanReach(MethodInfo accessor, bool viaThis)
+        {
+            return accessor.IsPublic || (viaThis && (accessor.IsFamily || accessor.IsFamilyOrAssembly));
+        }
+
+        private static Difference NewDifference(string path, object value1, object value2, AccessPath access)
+        {
+            return new Difference
+            {
+                PropertyPath = path,
+                Value1 = value1 != null ? value1.ToString() : "null",
+                Value2 = value2 != null ? value2.ToString() : "null",
+                RawValue1 = value1,
+                DeclaredType = access != null ? access.StaticType : null,
+                AssignTarget = access != null && access.Assignable ? access.Code : null
+            };
         }
 
         /// <summary>
         /// Internal recursive comparison method that tracks depth and visited pairs
         /// </summary>
-        private static List<Difference> CompareInternal<T>(T obj1, T obj2, string path, int depth, HashSet<ObjectPair> visitedPairs)
+        private static List<Difference> CompareInternal<T>(T obj1, T obj2, string path, int depth, HashSet<ObjectPair> visitedPairs, AccessPath access)
         {
             List<Difference> differences = new List<Difference>();
 
@@ -119,12 +204,7 @@ namespace RocketLib.Utils
 
                 if (obj1 == null || obj2 == null)
                 {
-                    differences.Add(new Difference
-                    {
-                        PropertyPath = path,
-                        Value1 = obj1 != null ? obj1.ToString() : "null",
-                        Value2 = obj2 != null ? obj2.ToString() : "null"
-                    });
+                    differences.Add(NewDifference(path, obj1, obj2, access));
                     return differences;
                 }
 
@@ -135,12 +215,7 @@ namespace RocketLib.Utils
                 {
                     if (!obj1.Equals(obj2))
                     {
-                        differences.Add(new Difference
-                        {
-                            PropertyPath = path,
-                            Value1 = obj1.ToString(),
-                            Value2 = obj2.ToString()
-                        });
+                        differences.Add(NewDifference(path, obj1, obj2, access));
                     }
                     return differences;
                 }
@@ -165,12 +240,7 @@ namespace RocketLib.Utils
 
                     if (array1.Length != array2.Length)
                     {
-                        differences.Add(new Difference
-                        {
-                            PropertyPath = $"{path}.Length",
-                            Value1 = array1.Length.ToString(),
-                            Value2 = array2.Length.ToString()
-                        });
+                        differences.Add(NewDifference($"{path}.Length", array1.Length, array2.Length, null));
                     }
 
                     int minLength = array1.Length < array2.Length ? array1.Length : array2.Length;
@@ -181,7 +251,8 @@ namespace RocketLib.Utils
                             array2.GetValue(i),
                             $"{path}[{i}]",
                             depth + 1,
-                            visitedPairs);
+                            visitedPairs,
+                            ElementAccess(access, i));
                         differences.AddRange(itemDiffs);
                     }
 
@@ -208,12 +279,7 @@ namespace RocketLib.Utils
 
                     if (list1.Count != list2.Count)
                     {
-                        differences.Add(new Difference
-                        {
-                            PropertyPath = $"{path}.Count",
-                            Value1 = list1.Count.ToString(),
-                            Value2 = list2.Count.ToString()
-                        });
+                        differences.Add(NewDifference($"{path}.Count", list1.Count, list2.Count, null));
                     }
 
                     int minCount = list1.Count < list2.Count ? list1.Count : list2.Count;
@@ -224,7 +290,8 @@ namespace RocketLib.Utils
                             list2[i],
                             $"{path}[{i}]",
                             depth + 1,
-                            visitedPairs);
+                            visitedPairs,
+                            ElementAccess(access, i));
                         differences.AddRange(itemDiffs);
                     }
 
@@ -265,14 +332,10 @@ namespace RocketLib.Utils
                             continue;
                         }
 
+                        AccessPath propAccess = MemberAccess(access, prop);
                         if (value1 == null || value2 == null)
                         {
-                            differences.Add(new Difference
-                            {
-                                PropertyPath = propertyPath,
-                                Value1 = value1 != null ? value1.ToString() : "null",
-                                Value2 = value2 != null ? value2.ToString() : "null"
-                            });
+                            differences.Add(NewDifference(propertyPath, value1, value2, propAccess));
                             continue;
                         }
 
@@ -281,18 +344,13 @@ namespace RocketLib.Utils
                         {
                             if (!value1.Equals(value2))
                             {
-                                differences.Add(new Difference
-                                {
-                                    PropertyPath = propertyPath,
-                                    Value1 = value1.ToString(),
-                                    Value2 = value2.ToString()
-                                });
+                                differences.Add(NewDifference(propertyPath, value1, value2, propAccess));
                             }
                         }
                         else
                         {
                             // For complex types, recurse
-                            List<Difference> nestedDiffs = CompareObjectsNonGeneric(value1, value2, propertyPath, depth + 1, visitedPairs);
+                            List<Difference> nestedDiffs = CompareObjectsNonGeneric(value1, value2, propertyPath, depth + 1, visitedPairs, propAccess);
                             differences.AddRange(nestedDiffs);
                         }
                     }
@@ -322,14 +380,10 @@ namespace RocketLib.Utils
                             continue;
                         }
 
+                        AccessPath fieldAccess = MemberAccess(access, field);
                         if (value1 == null || value2 == null)
                         {
-                            differences.Add(new Difference
-                            {
-                                PropertyPath = fieldPath,
-                                Value1 = value1 != null ? value1.ToString() : "null",
-                                Value2 = value2 != null ? value2.ToString() : "null"
-                            });
+                            differences.Add(NewDifference(fieldPath, value1, value2, fieldAccess));
                             continue;
                         }
 
@@ -337,17 +391,12 @@ namespace RocketLib.Utils
                         {
                             if (!value1.Equals(value2))
                             {
-                                differences.Add(new Difference
-                                {
-                                    PropertyPath = fieldPath,
-                                    Value1 = value1.ToString(),
-                                    Value2 = value2.ToString()
-                                });
+                                differences.Add(NewDifference(fieldPath, value1, value2, fieldAccess));
                             }
                         }
                         else
                         {
-                            List<Difference> nestedDiffs = CompareObjectsNonGeneric(value1, value2, fieldPath, depth + 1, visitedPairs);
+                            List<Difference> nestedDiffs = CompareObjectsNonGeneric(value1, value2, fieldPath, depth + 1, visitedPairs, fieldAccess);
                             differences.AddRange(nestedDiffs);
                         }
                     }
@@ -368,7 +417,7 @@ namespace RocketLib.Utils
         /// <summary>
         /// Compares two objects when their type is not known at compile time
         /// </summary>
-        private static List<Difference> CompareObjectsNonGeneric(object obj1, object obj2, string path, int depth, HashSet<ObjectPair> visitedPairs)
+        private static List<Difference> CompareObjectsNonGeneric(object obj1, object obj2, string path, int depth, HashSet<ObjectPair> visitedPairs, AccessPath access)
         {
             if (depth > MAX_DEPTH)
             {
@@ -377,15 +426,7 @@ namespace RocketLib.Utils
 
             if (obj1 == null || obj2 == null)
             {
-                return new List<Difference>
-                {
-                    new Difference
-                    {
-                        PropertyPath = path,
-                        Value1 = obj1 != null ? obj1.ToString() : "null",
-                        Value2 = obj2 != null ? obj2.ToString() : "null"
-                    }
-                };
+                return new List<Difference> { NewDifference(path, obj1, obj2, access) };
             }
 
             Type type = obj1.GetType();
@@ -393,7 +434,7 @@ namespace RocketLib.Utils
                 .GetMethod(nameof(CompareInternal), BindingFlags.NonPublic | BindingFlags.Static)
                 .MakeGenericMethod(type);
 
-            return (List<Difference>)method.Invoke(null, new object[] { obj1, obj2, path, depth, visitedPairs });
+            return (List<Difference>)method.Invoke(null, new object[] { obj1, obj2, path, depth, visitedPairs, access });
         }
 
         private static bool ShouldSkip(MemberInfo member)
@@ -439,149 +480,178 @@ namespace RocketLib.Utils
                                           && IsSimpleType(Nullable.GetUnderlyingType(type)));
         }
 
-        /// <summary>
-        /// Generates a single assignment statement for a property path and value.
-        /// Uses 'this.' prefix as the code is meant to be placed inside the class.
-        /// </summary>
-        /// <param name="propertyPath">The property path (e.g. "sprite.width")</param>
-        /// <param name="value">The value to assign</param>
-        /// <returns>A C# assignment statement, or empty string if unable to generate</returns>
-        internal static string GenerateMatchingStatement(string propertyPath, string value)
+        private static readonly HashSet<Type> IntegralTypes = new HashSet<Type>
         {
-            // Skip complex object properties that we can't handle
-            if (value.Contains("Center:") || value.Contains("Extents:") ||
-                propertyPath.Contains(".Count") || propertyPath.Contains(".Length"))
+            typeof(byte), typeof(sbyte), typeof(short), typeof(ushort),
+            typeof(int), typeof(uint), typeof(long), typeof(ulong)
+        };
+
+        internal static string GenerateMatchingStatement(Difference difference)
+        {
+            if (difference.AssignTarget == null)
             {
                 return "";
             }
 
-            // Skip object types (format: "Name (Type)" or array types like "System.Byte[]")
-            if (IsObjectType(value))
-            {
-                return "";
-            }
+            string literal = FormatLiteral(difference.RawValue1, difference.DeclaredType);
+            return literal == null ? "" : $"{difference.AssignTarget} = {literal};";
+        }
 
-            // Handle vector types
-            if (IsVectorValue(value))
+        private static string FormatLiteral(object value, Type type)
+        {
+            Type nullableOf = Nullable.GetUnderlyingType(type);
+            if (nullableOf != null)
             {
-                return GenerateVectorAssignment(propertyPath, value);
-            }
-
-            // Handle boolean values (with proper casing)
-            if (IsBool(value))
-            {
-                string boolValue = value.ToLowerInvariant();
-                return $"this.{propertyPath} = {boolValue};";
-            }
-
-            // Handle numeric values
-            if (IsNumeric(value))
-            {
-                // Check if it's a float (has decimal point)
-                if (value.Contains("."))
+                if (value == null)
                 {
-                    return $"this.{propertyPath} = {value}f;";
+                    return "null";
                 }
-                else
+                type = nullableOf;
+            }
+
+            if (type == typeof(string))
+            {
+                return value == null ? "null" : StringLiteral((string)value);
+            }
+            if (value == null)
+            {
+                return null;
+            }
+            if (type == typeof(bool))
+            {
+                return (bool)value ? "true" : "false";
+            }
+            if (IntegralTypes.Contains(type))
+            {
+                return ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture);
+            }
+            if (type == typeof(float))
+            {
+                return FloatLiteral((float)value);
+            }
+            if (type == typeof(double))
+            {
+                return DoubleLiteral((double)value);
+            }
+            if (type.IsEnum)
+            {
+                return EnumLiteral(value, type);
+            }
+            if (type == typeof(Vector2))
+            {
+                Vector2 v = (Vector2)value;
+                return Construct("Vector2", v.x, v.y);
+            }
+            if (type == typeof(Vector3))
+            {
+                Vector3 v = (Vector3)value;
+                return Construct("Vector3", v.x, v.y, v.z);
+            }
+            if (type == typeof(Vector4))
+            {
+                Vector4 v = (Vector4)value;
+                return Construct("Vector4", v.x, v.y, v.z, v.w);
+            }
+            if (type == typeof(Quaternion))
+            {
+                Quaternion q = (Quaternion)value;
+                return Construct("Quaternion", q.x, q.y, q.z, q.w);
+            }
+            if (type == typeof(Color))
+            {
+                Color c = (Color)value;
+                return Construct("Color", c.r, c.g, c.b, c.a);
+            }
+            if (type == typeof(Color32))
+            {
+                Color32 c = (Color32)value;
+                return $"new Color32({c.r}, {c.g}, {c.b}, {c.a})";
+            }
+            if (type == typeof(Rect))
+            {
+                Rect r = (Rect)value;
+                return Construct("Rect", r.x, r.y, r.width, r.height);
+            }
+            return null;
+        }
+
+        private static string Construct(string typeName, params float[] parts)
+        {
+            string[] literals = new string[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                literals[i] = FloatLiteral(parts[i]);
+            }
+            return $"new {typeName}({string.Join(", ", literals)})";
+        }
+
+        private static string FloatLiteral(float value)
+        {
+            if (float.IsNaN(value))
+            {
+                return "float.NaN";
+            }
+            if (float.IsInfinity(value))
+            {
+                return value > 0 ? "float.PositiveInfinity" : "float.NegativeInfinity";
+            }
+
+            return value.ToString("R", CultureInfo.InvariantCulture) + "f";
+        }
+
+        private static string DoubleLiteral(double value)
+        {
+            if (double.IsNaN(value))
+            {
+                return "double.NaN";
+            }
+            if (double.IsInfinity(value))
+            {
+                return value > 0 ? "double.PositiveInfinity" : "double.NegativeInfinity";
+            }
+
+            return value.ToString("R", CultureInfo.InvariantCulture) + "d";
+        }
+
+        private static string EnumLiteral(object value, Type type)
+        {
+            string typeName = type.FullName.Replace('+', '.');
+            if (Enum.IsDefined(type, value))
+            {
+                return typeName + "." + Enum.GetName(type, value);
+            }
+
+            object number = Convert.ChangeType(value, Enum.GetUnderlyingType(type), CultureInfo.InvariantCulture);
+            string digits = ((IFormattable)number).ToString(null, CultureInfo.InvariantCulture);
+            return digits.StartsWith("-") ? $"({typeName})({digits})" : $"({typeName}){digits}";
+        }
+
+        private static string StringLiteral(string value)
+        {
+            StringBuilder literal = new StringBuilder("\"");
+            foreach (char c in value)
+            {
+                switch (c)
                 {
-                    return $"this.{propertyPath} = {value};";
+                    case '\\':
+                        literal.Append("\\\\");
+                        break;
+                    case '"':
+                        literal.Append("\\\"");
+                        break;
+                    default:
+                        if (char.IsControl(c) || char.IsSurrogate(c) || c == '\u2028' || c == '\u2029')
+                        {
+                            literal.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            literal.Append(c);
+                        }
+                        break;
                 }
             }
-
-            // Handle string values
-            // Escape quotes in string values
-            string escapedValue = value.Replace("\"", "\\\"");
-            return $"this.{propertyPath} = \"{escapedValue}\";";
-        }
-
-        /// <summary>
-        /// Determines if a value represents a vector type
-        /// </summary>
-        internal static bool IsVectorValue(string value)
-        {
-            // Check for vector format: (x, y) or (x, y, z) or (x, y, z, w)
-            return System.Text.RegularExpressions.Regex.IsMatch(value, @"^\s*\(\s*-?\d+\.?\d*\s*(,\s*-?\d+\.?\d*\s*){1,3}\)\s*$");
-        }
-
-        /// <summary>
-        /// Generates an assignment statement for vector types using 'this.' prefix
-        /// </summary>
-        internal static string GenerateVectorAssignment(string propertyPath, string value)
-        {
-            // Extract numbers from the vector string
-            List<string> numbers = System.Text.RegularExpressions.Regex.Matches(value, @"-?\d+\.?\d*")
-                .Cast<System.Text.RegularExpressions.Match>()
-                .Select(m => m.Value)
-                .ToList();
-
-            // Add 'f' suffix to each number
-            List<string> formattedNumbers = numbers.Select(n => n.Contains(".") ? n + "f" : n + "f").ToList();
-
-            if (formattedNumbers.Count == 2)
-            {
-                return $"this.{propertyPath} = new Vector2({formattedNumbers[0]}, {formattedNumbers[1]});";
-            }
-            else if (formattedNumbers.Count == 3)
-            {
-                return $"this.{propertyPath} = new Vector3({formattedNumbers[0]}, {formattedNumbers[1]}, {formattedNumbers[2]});";
-            }
-            else if (formattedNumbers.Count == 4)
-            {
-                return $"this.{propertyPath} = new Vector4({formattedNumbers[0]}, {formattedNumbers[1]}, {formattedNumbers[2]}, {formattedNumbers[3]});";
-            }
-
-            return "";
-        }
-
-        /// <summary>
-        /// Determines if a value is numeric or boolean
-        /// </summary>
-        internal static bool IsNumericOrBool(string value)
-        {
-            return IsBool(value) || IsNumeric(value);
-        }
-
-        /// <summary>
-        /// Determines if a value is boolean
-        /// </summary>
-        internal static bool IsBool(string value)
-        {
-            return string.Equals(value, "True", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(value, "False", StringComparison.OrdinalIgnoreCase);
-        }
-
-        /// <summary>
-        /// Determines if a value is numeric
-        /// </summary>
-        internal static bool IsNumeric(string value)
-        {
-            return System.Text.RegularExpressions.Regex.IsMatch(value, @"^-?\d+\.?\d*$");
-        }
-
-        /// <summary>
-        /// Determines if a value represents an object type that should be skipped
-        /// </summary>
-        internal static bool IsObjectType(string value)
-        {
-            // Check for "Name (Type)" pattern
-            if (System.Text.RegularExpressions.Regex.IsMatch(value, @".+\s*\(.+\)$"))
-            {
-                return true;
-            }
-
-            // Check for array types like "System.Byte[]"
-            if (value.EndsWith("[]") && value.Contains("."))
-            {
-                return true;
-            }
-
-            // Check for null
-            if (value == "null")
-            {
-                return true;
-            }
-
-            return false;
+            return literal.Append('"').ToString();
         }
     }
 
@@ -604,6 +674,12 @@ namespace RocketLib.Utils
         /// The string representation of the value from the second object
         /// </summary>
         public string Value2 { get; set; }
+
+        internal object RawValue1 { get; set; }
+
+        internal Type DeclaredType { get; set; }
+
+        internal string AssignTarget { get; set; }
 
         /// <summary>
         /// Returns a formatted string representation of the difference

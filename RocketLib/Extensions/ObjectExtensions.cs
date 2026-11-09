@@ -152,7 +152,7 @@ public static class ObjectExtensions
 
             foreach (Difference diff in differences)
             {
-                string matchingCode = ObjectComparer.GenerateMatchingStatement(diff.PropertyPath, diff.Value1);
+                string matchingCode = ObjectComparer.GenerateMatchingStatement(diff);
                 if (!string.IsNullOrEmpty(matchingCode))
                 {
                     generatedCode.Add(matchingCode);
