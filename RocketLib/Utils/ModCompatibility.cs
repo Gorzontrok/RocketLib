@@ -72,7 +72,7 @@ namespace RocketLib.Utils
             {
                 foreach (UnityModManager.ModEntry mod in UnityModManager.modEntries)
                 {
-                    if (!mod.Active || string.IsNullOrEmpty(mod.Info.AssemblyName) || mod.Info.Id == RocketLibModId)
+                    if (!mod.Enabled || string.IsNullOrEmpty(mod.Info.AssemblyName) || mod.Info.Id == RocketLibModId)
                     {
                         continue;
                     }
@@ -83,13 +83,13 @@ namespace RocketLib.Utils
                         checkedMods++;
                     }
                     string name = string.IsNullOrEmpty(mod.Info.DisplayName) ? mod.Info.Id : mod.Info.DisplayName;
-                    ReportMod(StripRichText(name), mod.Info.AssemblyName, result);
+                    ReportMod(StripRichText(name), mod.Info.AssemblyName, result, mod.ErrorOnLoading);
                 }
             }
             RocketMain.Logger.Log("Checked " + checkedMods + " mods for compatibility in " + timer.ElapsedMilliseconds + " ms.");
         }
 
-        private static void ReportMod(string name, string dll, ReferenceScanResult result)
+        private static void ReportMod(string name, string dll, ReferenceScanResult result, bool failedToLoad)
         {
             if (!result.Checked)
             {
@@ -135,7 +135,7 @@ namespace RocketLib.Utils
             }
 
             RocketMain.Logger.Warning(WarningLine(name, dll, builtAgainst.ToArray(), result.Missing));
-            string sentence = Sentence(name, libraries.ToArray(), referenced, installed, MissingList(result.Missing));
+            string sentence = Sentence(name, libraries.ToArray(), referenced, installed, MissingList(result.Missing), failedToLoad);
             Notification.Show(sentence, NotificationSeverity.Warning, NotificationDuration, name);
         }
 
@@ -164,7 +164,7 @@ namespace RocketLib.Utils
             return referenced < installed ? built + " no longer has" : built + " doesn't have yet";
         }
 
-        private static string Sentence(string mod, string[] libraries, Version[] referenced, Version[] installed, string list)
+        private static string Sentence(string mod, string[] libraries, Version[] referenced, Version[] installed, string list, bool failedToLoad)
         {
             string[] clauses = new string[libraries.Length];
             List<string> toUpdate = new List<string>();
@@ -177,8 +177,17 @@ namespace RocketLib.Utils
                 }
             }
 
+            string joined = string.Join(" and ", toUpdate.ToArray());
+            if (failedToLoad)
+            {
+                string ending = toUpdate.Count == libraries.Length
+                    ? ". Update " + joined + " to use it. Missing: "
+                    : ", so it needs an update from its author. Missing: ";
+                return "'" + mod + "' didn't load. It uses parts of " + string.Join(" and ", clauses) + ending + list + ".";
+            }
+
             string outcome = toUpdate.Count == libraries.Length
-                ? "so some of its features may fail. Update " + string.Join(" and ", toUpdate.ToArray()) + " to fix it."
+                ? "so some of its features may fail. Update " + joined + " to fix it."
                 : "so some of its features may fail until its author updates it.";
             return "'" + mod + "' uses parts of " + string.Join(" and ", clauses) + ", " + outcome + " Missing: " + list + ".";
         }

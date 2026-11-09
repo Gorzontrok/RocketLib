@@ -76,6 +76,9 @@ namespace RocketLib.UI
         private const float HostGateDeadline = 60f;
         private const float FontRetryInterval = 1f;
 
+        // IMGUI windows draw over every behaviour at depth 1 or more, so toasts sit below zero to stay above them
+        private const int DrawDepth = -1000;
+
         private static NotificationHost _instance;
 
         public static NotificationHost Instance
@@ -273,7 +276,7 @@ namespace RocketLib.UI
                     }
                 }
 
-                if (n.State == NotificationState.Visible && !_anyHovered)
+                if (n.State == NotificationState.Visible && !_anyHovered && Application.isFocused)
                 {
                     n.Remaining -= dt;
                     if (n.Remaining <= 0f)
@@ -365,6 +368,8 @@ namespace RocketLib.UI
 
         private void OnGUI()
         {
+            GUI.depth = DrawDepth;
+
             if (_active.Count == 0)
             {
                 return;
