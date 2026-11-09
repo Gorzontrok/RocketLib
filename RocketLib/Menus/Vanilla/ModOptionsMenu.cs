@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using RocketLib.Menus.Core;
 using UnityEngine;
 
@@ -61,13 +60,7 @@ namespace RocketLib.Menus.Vanilla
         {
             List<MenuBarItem> itemList = new List<MenuBarItem>();
 
-            // Query all items registered with ModOptions target
-            List<MenuRegistration> modMenus = MenuRegistry.GetVisibleUniqueMenus(TargetMenu.ModOptions, PrevMenu)
-                .OrderBy(m => m.Priority)
-                .ThenBy(m => m.DisplayText)
-                .ToList();
-
-            foreach (MenuRegistration registration in modMenus)
+            foreach (MenuRegistration registration in GetModMenus())
             {
                 // Create menu item for this mod
                 MenuBarItem item = new MenuBarItem
@@ -97,27 +90,38 @@ namespace RocketLib.Menus.Vanilla
             masterItems = itemList.ToArray();
         }
 
-        /// <summary>
-        /// Get the appropriate font size based on parent menu
-        /// </summary>
-        private float GetParentFontSize()
+        private List<MenuRegistration> GetModMenus()
         {
-            float itemSize = 3f; // Default MenuBarItem size
-            if (PrevMenu != null)
+            return MenuRegistry.GetVisibleUniqueMenus(TargetMenu.ModOptions, PrevMenu)
+                .OrderBy(m => m.Priority)
+                .ThenBy(m => m.DisplayText)
+                .ToList();
+        }
+
+        private void RefreshModItems()
+        {
+            if (items == null || masterItems == null)
             {
-                // Try to get size from parent's first item
-                Traverse parentTraverse = Traverse.Create(PrevMenu);
-                MenuBarItem[] parentItems = parentTraverse.Field<MenuBarItem[]>("masterItems").Value;
-                if (parentItems != null && parentItems.Length > 0)
-                {
-                    itemSize = parentItems[0].size;
-                }
+                return;
             }
-            else if (PrevMenu is MainMenu)
+
+            IEnumerable<string> shown = masterItems.Select(item => item.invokeMethod).Where(method => method.StartsWith("OpenMod_"));
+            if (!shown.SequenceEqual(GetModMenus().Select(registration => $"OpenMod_{registration.MenuId}")))
             {
-                itemSize = 6f; // MainMenu typically uses larger size
+                RebuildMenuItems();
             }
-            return itemSize;
+        }
+
+        public override void TransitionIn()
+        {
+            RefreshModItems();
+            base.TransitionIn();
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            RefreshModItems();
         }
 
         /// <summary>

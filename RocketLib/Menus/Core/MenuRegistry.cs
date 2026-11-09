@@ -65,7 +65,7 @@ namespace RocketLib.Menus.Core
         }
 
         /// <summary>
-        /// Register any menu type by instance
+        /// Register any menu type by instance; the instance is used until it is destroyed with its scene, and later opens create a new menu of its type
         /// </summary>
         public static void RegisterMenu(
             object menuInstance,
@@ -137,29 +137,16 @@ namespace RocketLib.Menus.Core
                 return;
             }
 
-            Traverse menuTraverse = Traverse.Create(menu);
-            MenuBarItem[] masterItems = menuTraverse.Field<MenuBarItem[]>("masterItems").Value ?? new MenuBarItem[0];
+            MenuBarItem[] gameItems = GetGameItems(menu);
+            List<MenuBarItem> newItems = new List<MenuBarItem>(gameItems);
 
-            // Get items for this target menu
-            List<MenuRegistration> itemsToInject = GetVisibleUniqueMenus(targetType.Value, menu, masterItems.Select(existing => existing.name))
-                .OrderBy(r => r.Priority)
-                .ThenBy(r => r.Position == PositionMode.End ? int.MaxValue : 0)
-                .ToList();
-
-            if (itemsToInject.Count == 0)
-            {
-                return;
-            }
-
-            List<MenuBarItem> newItems = new List<MenuBarItem>(masterItems);
-
-            foreach (MenuRegistration registration in itemsToInject)
+            foreach (MenuRegistration registration in GetItemsToInject(targetType.Value, menu, gameItems))
             {
                 // Get appropriate font size from parent menu
                 float itemSize = 3f; // Default
-                if (masterItems.Length > 0)
+                if (gameItems.Length > 0)
                 {
-                    itemSize = masterItems[0].size; // Use existing menu's font size
+                    itemSize = gameItems[0].size; // Use existing menu's font size
                 }
 
                 MenuBarItem menuItem = new MenuBarItem
@@ -185,7 +172,55 @@ namespace RocketLib.Menus.Core
                 RegisterMenuAction(menu, menuItem.invokeMethod, registration);
             }
 
-            menuTraverse.Field<MenuBarItem[]>("masterItems").Value = newItems.ToArray();
+            menu.MasterItems = newItems.ToArray();
+        }
+
+        internal static bool IsInjectedItem(MenuBarItem item)
+        {
+            return item != null && item.invokeMethod != null && item.invokeMethod.StartsWith("RocketLib_");
+        }
+
+        private static MenuBarItem[] GetGameItems(Menu menu)
+        {
+            return (menu.MasterItems ?? new MenuBarItem[0]).Where(item => !IsInjectedItem(item)).ToArray();
+        }
+
+        private static List<MenuRegistration> GetItemsToInject(TargetMenu targetMenu, Menu menu, MenuBarItem[] gameItems)
+        {
+            return GetVisibleUniqueMenus(targetMenu, menu, gameItems.Select(existing => existing.name))
+                .OrderBy(r => r.Priority)
+                .ThenBy(r => r.Position == PositionMode.End ? int.MaxValue : 0)
+                .ToList();
+        }
+
+        internal static void RefreshInjectedItems(Menu menu)
+        {
+            if (!(menu is MainMenu || menu is PauseMenu) || !menu.isActiveAndEnabled || menu.MasterItems == null
+                || Traverse.Create(menu).Field<Localisation.MenuBarItemUI[]>("items").Value == null)
+            {
+                return;
+            }
+
+            MenuBarItem[] gameItems = GetGameItems(menu);
+            HashSet<string> shown = new HashSet<string>(menu.MasterItems.Where(IsInjectedItem).Select(item => item.invokeMethod));
+            List<string> visible = GetItemsToInject(GetTargetMenuType(menu).Value, menu, gameItems).Select(r => $"RocketLib_{r.MenuId}").ToList();
+            if (shown.SetEquals(visible))
+            {
+                return;
+            }
+
+            if (menu is PauseMenu pauseMenu)
+            {
+                pauseMenu.HandlegamePausedChangedEvent(true);
+                return;
+            }
+
+            // MainMenu.SetupItems adds its items to masterItems on every call, so start again from the items Menu.Awake starts from
+            string selected = menu.GetSelectedItem()?.name;
+            menu.MasterItems = menu.desktopItems != null && menu.desktopItems.Length > 0 ? menu.desktopItems : menu.itemNames;
+            menu.InstantiateItems();
+            int selectedIndex = Array.FindIndex(menu.MasterItems, item => item.name == selected);
+            Traverse.Create(menu).Field("highlightIndex").SetValue(Mathf.Max(selectedIndex, 0));
         }
 
         /// <summary>

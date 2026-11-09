@@ -13,8 +13,6 @@ namespace RocketLib.Menus.Core
         {
             if (instances.TryGetValue(menuId, out BaseCustomMenu existing) && existing != null)
             {
-                existing.Initialize(parentMenu);
-                existing.gameObject.SetActive(true);
                 return existing;
             }
 
@@ -36,6 +34,15 @@ namespace RocketLib.Menus.Core
         public static void Remove(string menuId)
         {
             instances.Remove(menuId);
+        }
+
+        public static void Open(BaseCustomMenu menu, Menu parentMenu)
+        {
+            menu.Initialize(parentMenu);
+            parentMenu.MenuActive = false;
+            menu.gameObject.SetActive(true);
+            menu.MenuActive = true;
+            menu.TransitionIn();
         }
     }
 
@@ -146,16 +153,6 @@ namespace RocketLib.Menus.Core
             if (CustomInstance != null)
             {
                 menuToOpen = CustomInstance;
-
-                if (menuToOpen.gameObject == null)
-                {
-                    GameObject menuGO = new GameObject($"RocketLib_Menu_{MenuId}");
-                    menuGO.transform.SetParent(parentMenu.transform.parent);
-                    menuGO.transform.position = parentMenu.transform.position;
-                    menuGO.SetActive(false);
-
-                    menuToOpen = menuGO.AddComponent(MenuType) as BaseCustomMenu;
-                }
             }
             else if (MenuType != null)
             {
@@ -164,11 +161,7 @@ namespace RocketLib.Menus.Core
 
             if (menuToOpen != null)
             {
-                menuToOpen.Initialize(parentMenu);
-                parentMenu.MenuActive = false;
-                menuToOpen.gameObject.SetActive(true);
-                menuToOpen.MenuActive = true;
-                menuToOpen.TransitionIn();
+                MenuInstanceCache.Open(menuToOpen, parentMenu);
             }
             else
             {

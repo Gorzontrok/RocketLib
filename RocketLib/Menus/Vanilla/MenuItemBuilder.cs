@@ -11,7 +11,8 @@ namespace RocketLib.Menus.Vanilla
     {
         private string text = "MENU ITEM";
         private string methodName = null;
-        private float size = 6f;
+        private const float DefaultSize = 6f;
+        private float? size = null;
         private Color color = Color.white;
         private Action action = null;
         private Action<bool> toggleAction = null;
@@ -52,7 +53,7 @@ namespace RocketLib.Menus.Vanilla
         }
 
         /// <summary>
-        /// Set the text size (default is 6f).
+        /// Set the text size; without it a BaseCustomMenu uses its parent menu's item size, and anywhere else the size is 6f.
         /// </summary>
         /// <param name="size">The text size</param>
         /// <returns>This builder for chaining</returns>
@@ -106,9 +107,10 @@ namespace RocketLib.Menus.Vanilla
             MenuBarItem item = new MenuBarItem
             {
                 name = text,
-                size = size,
+                size = size ?? DefaultSize,
                 color = color
             };
+            MarkExplicitSize(item);
 
             if (!string.IsNullOrEmpty(methodName))
             {
@@ -116,42 +118,22 @@ namespace RocketLib.Menus.Vanilla
             }
             else if (action != null)
             {
-                item.invokeMethod = $"Dynamic_{text.Replace(" ", "_")}";
+                item.invokeMethod = $"Dynamic_{nextItemId++}";
 
                 StoreAction(item.invokeMethod, action);
             }
             else if (toggleAction != null)
             {
-                item.invokeMethod = $"Toggle_{text.Replace(" ", "_")}";
+                item.invokeMethod = $"Toggle_{nextItemId++}";
 
                 StoreToggleAction(item.invokeMethod, toggleAction, getCurrentState);
             }
             else
             {
-                item.invokeMethod = "NoOp";
+                item.invokeMethod = string.Empty;
             }
 
-            if (customData != null)
-            {
-                StoreCustomData(item.invokeMethod, customData);
-            }
-
-            return item;
-        }
-
-        /// <summary>
-        /// Build a MenuBarItem specifically for SimpleSubmenu use.
-        /// </summary>
-        /// <returns>The constructed MenuBarItem</returns>
-        public MenuBarItem BuildForSimpleSubmenu()
-        {
-            MenuBarItem item = new MenuBarItem
-            {
-                name = text,
-                size = size,
-                color = color,
-                invokeMethod = methodName ?? "DynamicAction"
-            };
+            item.storage = customData;
 
             return item;
         }
@@ -165,6 +147,8 @@ namespace RocketLib.Menus.Vanilla
             return action;
         }
 
+        private static int nextItemId;
+
         private static readonly System.Collections.Generic.Dictionary<string, Action> dynamicActions =
             new System.Collections.Generic.Dictionary<string, Action>();
 
@@ -177,8 +161,21 @@ namespace RocketLib.Menus.Vanilla
         private static readonly System.Collections.Generic.Dictionary<string, ToggleActionPair> toggleActions =
             new System.Collections.Generic.Dictionary<string, ToggleActionPair>();
 
-        private static readonly System.Collections.Generic.Dictionary<string, object> customDataStorage =
-            new System.Collections.Generic.Dictionary<string, object>();
+        private static readonly System.Collections.Generic.HashSet<MenuBarItem> explicitSizeItems =
+            new System.Collections.Generic.HashSet<MenuBarItem>();
+
+        private void MarkExplicitSize(MenuBarItem item)
+        {
+            if (size.HasValue)
+            {
+                explicitSizeItems.Add(item);
+            }
+        }
+
+        internal static bool HasExplicitSize(MenuBarItem item)
+        {
+            return explicitSizeItems.Contains(item);
+        }
 
         private void StoreAction(string methodName, Action action)
         {
@@ -188,11 +185,6 @@ namespace RocketLib.Menus.Vanilla
         private void StoreToggleAction(string methodName, Action<bool> toggle, Func<bool> getState)
         {
             toggleActions[methodName] = new ToggleActionPair { Toggle = toggle, GetState = getState };
-        }
-
-        private void StoreCustomData(string methodName, object data)
-        {
-            customDataStorage[methodName] = data;
         }
 
         /// <summary>
@@ -212,21 +204,21 @@ namespace RocketLib.Menus.Vanilla
         }
 
         /// <summary>
-        /// Get stored custom data by method name.
+        /// Get the custom data stored with a built item.
         /// </summary>
-        public static object GetCustomData(string methodName)
+        public static object GetCustomData(MenuBarItem item)
         {
-            return customDataStorage.ContainsKey(methodName) ? customDataStorage[methodName] : null;
+            return item?.storage;
         }
 
         /// <summary>
-        /// Clear all stored dynamic actions and data.
+        /// Clear all stored dynamic and toggle actions.
         /// </summary>
         public static void ClearDynamicStorage()
         {
             dynamicActions.Clear();
             toggleActions.Clear();
-            customDataStorage.Clear();
+            explicitSizeItems.Clear();
         }
     }
 }

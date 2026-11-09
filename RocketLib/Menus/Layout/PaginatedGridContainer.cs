@@ -36,6 +36,7 @@ namespace RocketLib.Menus.Layout
         // Animation state
         private bool isTransitioning = false;
         private float transitionProgress = 0f;
+        private float transitionStartTime = 0f;
         private int transitionFromPage = -1;
         private int transitionToPage = -1;
         private float transitionDirection = 0f; // -1 for left, 1 for right
@@ -203,12 +204,12 @@ namespace RocketLib.Menus.Layout
             // Update animation
             if (isTransitioning && EnableTransitions)
             {
-                transitionProgress += Time.deltaTime / TransitionDuration;
+                // Render runs once per OnGUI event, several times a frame
+                transitionProgress = TransitionDuration > 0f ? Mathf.Clamp01((Time.unscaledTime - transitionStartTime) / TransitionDuration) : 1f;
 
                 if (transitionProgress >= 1f)
                 {
                     // Animation complete
-                    transitionProgress = 1f;
                     isTransitioning = false;
                     CurrentPage = transitionToPage;
                     UpdatePageVisibility();
@@ -288,6 +289,7 @@ namespace RocketLib.Menus.Layout
 
             isTransitioning = true;
             transitionProgress = 0f;
+            transitionStartTime = Time.unscaledTime;
             transitionFromPage = fromPage;
             transitionToPage = toPage;
             transitionDirection = direction;

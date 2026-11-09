@@ -319,8 +319,7 @@ namespace RocketLib.Menus.Core
             RestoreMainMenuElements();
             navigationManager?.Clear();
 
-            string key = $"{GetType().Name}:{InstanceId}";
-            instances.Remove(key);
+            instances.Remove(InstanceKey(GetType(), InstanceId));
             if (activeMenu == this)
             {
                 activeMenu = null;
@@ -697,6 +696,11 @@ namespace RocketLib.Menus.Core
             return returnToFlexMenuOverride && returnTargetMenuType != null;
         }
 
+        private static string InstanceKey(System.Type menuType, string instanceId)
+        {
+            return $"{menuType.AssemblyQualifiedName}:{instanceId}";
+        }
+
         public static FlexMenu GetReturnTarget()
         {
             if (!HasReturnTargetOverride())
@@ -704,9 +708,7 @@ namespace RocketLib.Menus.Core
                 return null;
             }
 
-            string key = $"{returnTargetMenuType.Name}:{returnTargetMenuInstanceId}";
-
-            if (instances.TryGetValue(key, out FlexMenu existing))
+            if (instances.TryGetValue(InstanceKey(returnTargetMenuType, returnTargetMenuInstanceId), out FlexMenu existing))
             {
                 return existing;
             }
@@ -722,7 +724,7 @@ namespace RocketLib.Menus.Core
                 return null;
             }
 
-            string key = $"{menuType.Name}:{instanceId}";
+            string key = InstanceKey(menuType, instanceId);
 
             if (instances.TryGetValue(key, out FlexMenu existing))
             {

@@ -235,7 +235,21 @@ namespace RocketLib.Loggers
 
         private void CheckUMMLog()
         {
-            List<string> ummLog = Traverse.Create(typeof(UnityModManager.Logger)).Field("history").GetValue<List<string>>();
+            Traverse ummLogger = Traverse.Create(typeof(UnityModManager.Logger));
+            List<string> ummLog = ummLogger.Field("history").GetValue<List<string>>();
+            if (ummLog.Count < UMM_NumberOfLogs)
+            {
+                int historyCapacity = ummLogger.Field("historyCapacity").GetValue<int>();
+                if (ummLog.Count >= historyCapacity)
+                {
+                    UMM_NumberOfLogs -= historyCapacity;
+                }
+                else
+                {
+                    UMM_NumberOfLogs = 0;
+                }
+                UMM_NumberOfLogs = Mathf.Clamp(UMM_NumberOfLogs, 0, ummLog.Count);
+            }
             if (ummLog.Count > UMM_NumberOfLogs)
             {
                 if (Main.settings.ShowManagerLog)

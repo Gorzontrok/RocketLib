@@ -173,48 +173,37 @@ namespace RocketLib.Settings
 
                 if (targetType == typeof(bool))
                 {
-                    return bool.Parse(element.InnerText);
+                    return XmlConvert.ToBoolean(element.InnerText);
                 }
 
                 if (targetType == typeof(int))
                 {
-                    return int.Parse(element.InnerText);
+                    return XmlConvert.ToInt32(element.InnerText);
                 }
 
                 if (targetType == typeof(float))
                 {
-                    return float.Parse(element.InnerText);
+                    return XmlConvert.ToSingle(element.InnerText);
                 }
 
                 if (targetType == typeof(double))
                 {
-                    return double.Parse(element.InnerText);
+                    return XmlConvert.ToDouble(element.InnerText);
                 }
 
                 if (targetType == typeof(long))
                 {
-                    return long.Parse(element.InnerText);
+                    return XmlConvert.ToInt64(element.InnerText);
                 }
 
                 if (targetType == typeof(short))
                 {
-                    return short.Parse(element.InnerText);
+                    return XmlConvert.ToInt16(element.InnerText);
                 }
 
                 if (targetType == typeof(byte))
                 {
-                    return byte.Parse(element.InnerText);
-                }
-
-                if (targetType == typeof(char))
-                {
-                    return char.Parse(element.InnerText);
-                }
-
-                // Handle enums
-                if (targetType.IsEnum)
-                {
-                    return Enum.Parse(targetType, element.InnerText);
+                    return XmlConvert.ToByte(element.InnerText);
                 }
 
                 // For other types, try using XmlSerializer

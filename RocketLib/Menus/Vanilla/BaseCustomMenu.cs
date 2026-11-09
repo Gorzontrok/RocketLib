@@ -8,7 +8,7 @@ namespace RocketLib.Menus.Vanilla
 {
     /// <summary>
     /// Abstract base class for all custom menus in RocketLib.
-    /// Provides core functionality for menu creation, item management, and scene persistence.
+    /// Provides core functionality for menu creation and item management.
     /// </summary>
     public abstract class BaseCustomMenu : Menu
     {
@@ -37,6 +37,8 @@ namespace RocketLib.Menus.Vanilla
         /// </summary>
         protected virtual float InitialVerticalOffset => 107f;
 
+        private bool inheritCharacterSizes;
+
         /// <summary>
         /// Initialize the menu with references from parent menu
         /// </summary>
@@ -44,8 +46,6 @@ namespace RocketLib.Menus.Vanilla
         public virtual void Initialize(Menu parent)
         {
             PrevMenu = parent;
-
-            DontDestroyOnLoad(this);
         }
 
         /// <summary>
@@ -70,6 +70,7 @@ namespace RocketLib.Menus.Vanilla
             }
 
             SetupMenuItems();
+            ApplyParentCharacterSizes();
 
             desktopItems = masterItems;
 
@@ -111,10 +112,42 @@ namespace RocketLib.Menus.Vanilla
 
             // Inherit font sizing from parent menu
             Traverse parentTraverse = Traverse.Create(PrevMenu);
-            overrideIndivdualItemCharacterSizes = parentTraverse.Field<bool>("overrideIndivdualItemCharacterSizes").Value;
-            characterSizes = parentTraverse.Field<float>("characterSizes").Value;
+            // Menu.Awake would overwrite every item's size, including sizes set with MenuItemBuilder.WithSize
+            inheritCharacterSizes = PrevMenu.overrideIndivdualItemCharacterSizes || (PrevMenu as BaseCustomMenu)?.inheritCharacterSizes == true;
+            overrideIndivdualItemCharacterSizes = false;
+            characterSizes = PrevMenu.characterSizes;
             lineSpacing = parentTraverse.Field<float>("lineSpacing").Value;
             deselectedTextScale = parentTraverse.Field<float>("deselectedTextScale").Value;
+        }
+
+        /// <summary>
+        /// Rebuild the menu's items from <see cref="SetupMenuItems" />, keeping the highlighted item when it still exists.
+        /// </summary>
+        protected void RebuildMenuItems()
+        {
+            string selected = GetSelectedItem()?.name;
+            masterItems = null;
+            SetupMenuItems();
+            ApplyParentCharacterSizes();
+            desktopItems = masterItems;
+            InstantiateItems();
+            highlightIndex = selected == null ? 0 : Mathf.Max(FindIndexOf(selected), 0);
+        }
+
+        private void ApplyParentCharacterSizes()
+        {
+            if (!inheritCharacterSizes || masterItems == null)
+            {
+                return;
+            }
+
+            foreach (MenuBarItem item in masterItems)
+            {
+                if (!MenuItemBuilder.HasExplicitSize(item))
+                {
+                    item.size = characterSizes;
+                }
+            }
         }
 
         private void CreateCustomHighlight()
@@ -182,6 +215,15 @@ namespace RocketLib.Menus.Vanilla
         }
 
         /// <summary>
+        /// The size of the parent menu's first item, or 3 when there is no parent or it has no items.
+        /// </summary>
+        protected float GetParentFontSize()
+        {
+            MenuBarItem[] parentItems = PrevMenu != null ? PrevMenu.MasterItems : null;
+            return parentItems != null && parentItems.Length > 0 ? parentItems[0].size : 3f;
+        }
+
+        /// <summary>
         /// Add a menu item to this menu
         /// </summary>
         /// <param name="displayText">Display text for the item</param>
@@ -189,28 +231,11 @@ namespace RocketLib.Menus.Vanilla
         /// <param name="isToggle">Whether this item accepts left/right input</param>
         protected void AddMenuItem(string displayText, string methodName, bool isToggle = false)
         {
-            // Use parent menu's font size if available, otherwise use appropriate default
-            float itemSize = 3f; // Default MenuBarItem size
-            if (PrevMenu != null)
-            {
-                // Try to get size from parent's first item
-                Traverse parentTraverse = Traverse.Create(PrevMenu);
-                MenuBarItem[] parentItems = parentTraverse.Field<MenuBarItem[]>("masterItems").Value;
-                if (parentItems != null && parentItems.Length > 0)
-                {
-                    itemSize = parentItems[0].size;
-                }
-            }
-            else if (PrevMenu is MainMenu)
-            {
-                itemSize = 6f; // MainMenu typically uses larger size
-            }
-
             MenuBarItem item = new MenuBarItem
             {
                 name = displayText,
                 invokeMethod = methodName,
-                size = itemSize,
+                size = GetParentFontSize(),
                 color = Color.white
             };
 
@@ -254,6 +279,7 @@ namespace RocketLib.Menus.Vanilla
             {
                 Core.MenuInstanceCache.Remove(InstanceId);
             }
+            base.OnDestroy();
         }
     }
 }

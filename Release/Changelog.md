@@ -6,6 +6,7 @@
 - Fixed duplicate entries and double sounds in mod menus.
 - Fixed custom campaigns with mod triggers failing to load or save.
 - Fixed gesture keys for player 4 and on-screen log lines staying up during slow motion.
+- Fixed mod menus and the on-screen log ignoring how they were set up.
 
 ## v2.4.3:
 - Better handling for levels with custom triggers that aren't installed.

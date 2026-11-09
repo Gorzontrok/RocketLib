@@ -635,7 +635,7 @@ namespace RocketLib.UI
         {
             switch (severity)
             {
-                case NotificationSeverity.Error: return "✕";
+                case NotificationSeverity.Error: return "X";
                 case NotificationSeverity.Warning: return "!";
                 default: return "i";
             }

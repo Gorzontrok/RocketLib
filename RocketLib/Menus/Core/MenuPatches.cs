@@ -4,26 +4,11 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Localisation;
+using RocketLib.Menus.Vanilla;
 using UnityEngine;
 
 namespace RocketLib.Menus.Core
 {
-    [HarmonyPatch(typeof(MainMenu), "Awake")]
-    internal static class MainMenu_Awake_Patch
-    {
-        private static void Postfix(MainMenu __instance)
-        {
-            try
-            {
-                MenuRegistry.InjectMenuItems(__instance);
-            }
-            catch (Exception ex)
-            {
-                RocketMain.Logger.Error($"Error in MainMenu_Awake_Postfix: {ex}");
-            }
-        }
-    }
-
     [HarmonyPatch(typeof(MainMenu), "SetupItems")]
     internal static class MainMenu_SetupItems_Patch
     {
@@ -43,7 +28,7 @@ namespace RocketLib.Menus.Core
     [HarmonyPatch(typeof(PauseMenu), "InstantiateItems")]
     internal static class PauseMenu_InstantiateItems_Patch
     {
-        private static void Postfix(PauseMenu __instance)
+        private static void Prefix(PauseMenu __instance)
         {
             try
             {
@@ -51,7 +36,56 @@ namespace RocketLib.Menus.Core
             }
             catch (Exception ex)
             {
-                RocketMain.Logger.Error($"Error in PauseMenu_InstantiateItems_Postfix: {ex}");
+                RocketMain.Logger.Error($"Error in PauseMenu_InstantiateItems_Prefix: {ex}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(PauseMenu), "Awake")]
+    internal static class PauseMenu_Awake_Patch
+    {
+        // PauseMenu restores masterItems from cachedItems at every pause, so it keeps only the game's items
+        private static void Postfix()
+        {
+            try
+            {
+                Traverse.Create(typeof(PauseMenu)).Field<List<MenuBarItem>>("cachedItems").Value?.RemoveAll(MenuRegistry.IsInjectedItem);
+            }
+            catch (Exception ex)
+            {
+                RocketMain.Logger.Error($"Error in PauseMenu_Awake_Postfix: {ex}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Menu), "TransitionIn")]
+    internal static class Menu_TransitionIn_Patch
+    {
+        private static void Prefix(Menu __instance)
+        {
+            try
+            {
+                MenuRegistry.RefreshInjectedItems(__instance);
+            }
+            catch (Exception ex)
+            {
+                RocketMain.Logger.Error($"Error in Menu_TransitionIn_Prefix: {ex}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Menu), "OnEnable")]
+    internal static class Menu_OnEnable_Patch
+    {
+        private static void Postfix(Menu __instance)
+        {
+            try
+            {
+                MenuRegistry.RefreshInjectedItems(__instance);
+            }
+            catch (Exception ex)
+            {
+                RocketMain.Logger.Error($"Error in Menu_OnEnable_Postfix: {ex}");
             }
         }
     }
@@ -109,7 +143,7 @@ namespace RocketLib.Menus.Core
                 {
                     MenuBarItem masterItem = ___masterItems[i];
 
-                    if (!string.IsNullOrEmpty(masterItem.invokeMethod) && masterItem.invokeMethod.StartsWith("RocketLib_"))
+                    if (MenuRegistry.IsInjectedItem(masterItem))
                     {
                         MenuBarItemUI itemUI = ___items[i];
                         if (itemUI != null)
@@ -172,7 +206,39 @@ namespace RocketLib.Menus.Core
                 }
             }
 
+            if (menu != null && methodName != null && TryInvokeBuilderAction(methodName))
+            {
+                return;
+            }
+
             component.SendMessage(methodName, value);
+        }
+
+        private static bool TryInvokeBuilderAction(string methodName)
+        {
+            Action action = MenuItemBuilder.GetDynamicAction(methodName);
+            MenuItemBuilder.ToggleActionPair toggle = MenuItemBuilder.GetToggleAction(methodName);
+            if (action == null && toggle == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                if (action != null)
+                {
+                    action();
+                }
+                else if (toggle.Toggle != null)
+                {
+                    toggle.Toggle(!(toggle.GetState != null && toggle.GetState()));
+                }
+            }
+            catch (Exception ex)
+            {
+                RocketMain.Logger.Error($"Error running menu action {methodName}: {ex}");
+            }
+            return true;
         }
     }
 
