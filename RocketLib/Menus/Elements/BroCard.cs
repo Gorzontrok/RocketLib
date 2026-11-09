@@ -23,6 +23,9 @@ namespace RocketLib.Menus.Elements
         private GameObject spawnIndicatorGO;
         private SpriteRenderer spawnIndicatorSprite;
 
+        // Every card shares this sprite, so nothing may destroy it or its texture
+        private static Sprite sharedCircleSprite;
+
         // Data properties
         public string BroName { get; set; }
         public Texture2D AvatarTexture { get; set; }
@@ -270,7 +273,7 @@ namespace RocketLib.Menus.Elements
                 spawnIndicatorSprite.sortingOrder = 103;
 
                 // Create a glowing circle sprite for the indicator
-                Sprite circleSprite = CreateCircleSprite(32); // Create at reasonable resolution
+                Sprite circleSprite = SharedCircleSprite; // Created once at reasonable resolution
                 if (circleSprite != null)
                 {
                     spawnIndicatorSprite.sprite = circleSprite;
@@ -294,7 +297,20 @@ namespace RocketLib.Menus.Elements
             }
         }
 
-        private Sprite CreateCircleSprite(int radius)
+        private static Sprite SharedCircleSprite
+        {
+            get
+            {
+                if (sharedCircleSprite == null || sharedCircleSprite.texture == null)
+                {
+                    sharedCircleSprite = CreateCircleSprite(32);
+                }
+
+                return sharedCircleSprite;
+            }
+        }
+
+        private static Sprite CreateCircleSprite(int radius)
         {
             try
             {
