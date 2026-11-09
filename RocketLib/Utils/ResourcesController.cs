@@ -203,12 +203,23 @@ namespace RocketLib.Utils
         /// <returns></returns>
         public static Texture2D CreateTexture(string filePath)
         {
+            return CreateTexture(filePath, false);
+        }
+
+        /// <summary>
+        /// Creates a Texture2D from an image file.
+        /// The Texture2D is not cached, use GetTexture if caching is desired.
+        /// </summary>
+        /// <param name="filePath">Path to an image file</param>
+        /// <param name="readable">Whether the texture's pixels can be read back with GetPixels, which makes loading slower</param>
+        public static Texture2D CreateTexture(string filePath, bool readable)
+        {
             if (!File.Exists(filePath))
             {
                 throw new FileNotFoundException("File not found", filePath);
             }
 
-            return CreateTexture(File.ReadAllBytes(filePath));
+            return CreateTexture(File.ReadAllBytes(filePath), readable);
         }
 
         /// <summary>
@@ -219,13 +230,26 @@ namespace RocketLib.Utils
         /// <returns></returns>
         public static Texture2D CreateTexture(byte[] imageBytes)
         {
+            return CreateTexture(imageBytes, false);
+        }
+
+        /// <summary>
+        /// Creates a Texture2D from a byte array.
+        /// The Texture2D is not cached, use GetTexture if caching is desired.
+        /// </summary>
+        /// <param name="imageBytes">Byte array to load image from</param>
+        /// <param name="readable">Whether the texture's pixels can be read back with GetPixels, which makes loading slower</param>
+        public static Texture2D CreateTexture(byte[] imageBytes, bool readable)
+        {
             if (imageBytes.IsNullOrEmpty())
-            {
                 throw new ArgumentException("Is null or empty", nameof(imageBytes));
-            }
 
             Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             tex.LoadImage(imageBytes);
+            tex.filterMode = FilterMode.Point;
+            tex.anisoLevel = 1;
+            tex.mipMapBias = 0;
+            tex.wrapMode = TextureWrapMode.Clamp;
 
             // Textures always load as ARGB32 when loading from a png, so this is necessary to convert it to RGBA32
             Texture2D convertedTexture = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
@@ -233,8 +257,16 @@ namespace RocketLib.Utils
             convertedTexture.anisoLevel = 1;
             convertedTexture.mipMapBias = 0;
             convertedTexture.wrapMode = TextureWrapMode.Clamp;
-            convertedTexture.SetPixels32(tex.GetPixels32());
-            convertedTexture.Apply();
+            if (readable)
+            {
+                convertedTexture.SetPixels32(tex.GetPixels32());
+                convertedTexture.Apply();
+            }
+            else
+            {
+                // ConvertTexture fills only the GPU copy, so GetPixels on the result returns uninitialized data
+                Graphics.ConvertTexture(tex, convertedTexture);
+            }
             UnityEngine.Object.Destroy(tex);
             return convertedTexture;
         }
