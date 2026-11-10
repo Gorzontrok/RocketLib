@@ -155,7 +155,8 @@ public static class HarmonyExtensions
     /// <param name="skipTheseFields">Fields to ignore</param>
     /// <param name="setter">Custom action to set fields</param>
     /// <param name="context">Optional label included in "field not found" warnings to identify the caller (e.g., a config section name). Defaults to null.</param>
-    public static void DynamicFieldsValueSetter(this object obj, Dictionary<string, object> map, string[] skipTheseFields = null, Action<Traverse, string, object> setter = null, string context = null)
+    /// <param name="onProblem">Optional callback taking (key, message, exception) for an unknown key, with a null exception, or a key that failed to set, called in place of the log unless it throws.</param>
+    public static void DynamicFieldsValueSetter(this object obj, Dictionary<string, object> map, string[] skipTheseFields = null, Action<Traverse, string, object> setter = null, string context = null, Action<string, string, Exception> onProblem = null)
     {
         if (setter == null)
         {
@@ -182,14 +183,10 @@ public static class HarmonyExtensions
                     {
                         string ctx = context != null ? $" ({context})" : "";
                         string suggestion = FindSimilarField(obj.GetType(), kvp.Key);
-                        if (suggestion != null)
-                        {
-                            RocketMain.Logger.Warning($"Field '{kvp.Key}' not found on {obj.GetType().Name}{ctx}. Did you mean '{suggestion}'?");
-                        }
-                        else
-                        {
-                            RocketMain.Logger.Warning($"Field '{kvp.Key}' not found on {obj.GetType().Name}{ctx}");
-                        }
+                        string message = suggestion != null
+                            ? $"Field '{kvp.Key}' not found on {obj.GetType().Name}{ctx}. Did you mean '{suggestion}'?"
+                            : $"Field '{kvp.Key}' not found on {obj.GetType().Name}{ctx}";
+                        ReportProblem(onProblem, kvp.Key, message, null);
                         continue;
                     }
                     setter(field, kvp.Key, kvp.Value);
@@ -198,8 +195,41 @@ public static class HarmonyExtensions
             }
             catch (Exception e)
             {
-                RocketMain.Logger.Exception($"Key: {kvp.Key} ; Value: {kvp.Value}\nAt type field {field.GetValueType()}", e);
+                string message = $"Key: {kvp.Key} ; Value: {kvp.Value}\nAt type field {field.GetValueType()}";
+                ReportProblem(onProblem, kvp.Key, message, e);
             }
+        }
+    }
+
+    private static void ReportProblem(Action<string, string, Exception> onProblem, string key, string message, Exception problem)
+    {
+        if (onProblem != null)
+        {
+            try
+            {
+                onProblem(key, message, problem);
+                return;
+            }
+            catch (Exception callbackException)
+            {
+                LogProblem(message, problem);
+                RocketMain.Logger.Exception($"onProblem threw for key '{key}'", callbackException);
+                return;
+            }
+        }
+
+        LogProblem(message, problem);
+    }
+
+    private static void LogProblem(string message, Exception problem)
+    {
+        if (problem == null)
+        {
+            RocketMain.Logger.Warning(message);
+        }
+        else
+        {
+            RocketMain.Logger.Exception(message, problem);
         }
     }
 
