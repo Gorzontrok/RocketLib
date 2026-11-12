@@ -406,4 +406,5 @@ RocketLib/_ModContent/RocketLib.xml
 
 # Claude
 CLAUDE*.md
-.claude
+.claude/*
+!.claude/skills/

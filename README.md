@@ -11,7 +11,7 @@ This is a collection of tools I use in my mods.
 
 ## Installation
 
-* The all and [latest](./Release/RocketLib.zip) release are in the [Release](./Release/) folder.
+* The [latest](https://thunderstore.io/c/broforce/p/RocketLib/RocketLib/) release is on Thunderstore, and every Thunderstore release is also in the [Release](./Release/) folder.
 
 ## Know Issue
 
