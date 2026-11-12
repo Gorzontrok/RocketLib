@@ -9,8 +9,9 @@ description: Build custom in-game Broforce menus with RocketLib — FlexMenu lay
 
 - **`BaseCustomMenu`**: a vanilla-style vertical list. For mod settings, register it in MOD OPTIONS (step 4).
 - **`FlexMenu`**: grids, horizontal or mixed layouts; a `PaginatedGridContainer` for more items than fit one page. Open it only from the main menu or another FlexMenu; the pause, options and MOD OPTIONS menus take a `BaseCustomMenu`.
+- **`SimpleSubmenu`**: named actions with no class of their own: from a menu action, call `SimpleSubmenu.Create(parent, name, items)` with the menu the action receives (`this` in a `BaseCustomMenu`). It adds BACK unless an item is named Back or Return; give that item a null action, which closes the submenu and destroys it.
 
-Start from the chosen type's class and registration in [references/MENU_QUICKSTART.md](references/MENU_QUICKSTART.md).
+Start from the chosen type's class and registration (`SimpleSubmenu` needs neither) in [references/MENU_QUICKSTART.md](references/MENU_QUICKSTART.md).
 
 ## 2. BaseCustomMenu rules
 
