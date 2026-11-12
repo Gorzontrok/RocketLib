@@ -23,14 +23,12 @@ namespace RocketLib.UMM
         private static string _sceneStr = string.Empty;
         private static Vector2 _scrollViewVector = Vector2.zero;
         private static int _tabSelected = 0;
-        private static readonly GUIStyle _testBtnStyle = new GUIStyle("button");
         private const string _changeKeyMessage = "Press Any Key";
         private static GUIStyle keybindModStyle;
         public static Dictionary<string, KeyBindingForPlayers> modKeyBindings;
 
         public static void Initialize()
         {
-            _testBtnStyle.normal.textColor = Color.yellow;
             keybindModStyle = new GUIStyle();
             keybindModStyle.normal.background = (Texture2D)CreateTexture.WithColor(Color.gray.SetAlpha(0.5f));
         }

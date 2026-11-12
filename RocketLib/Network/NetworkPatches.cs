@@ -233,41 +233,73 @@ namespace RocketLib.Network
             private const BindingFlags AllDeclared = BindingFlags.Instance | BindingFlags.Static
                                                                            | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+            private const BindingFlags GameInvokeFlags = BindingFlags.Public | BindingFlags.NonPublic
+                                                                             | BindingFlags.FlattenHierarchy | BindingFlags.InvokeMethod;
+
+            private const BindingFlags GameLookupFlags = BindingFlags.Instance | BindingFlags.Static
+                                                                               | BindingFlags.Public | BindingFlags.NonPublic;
+
             public static MethodInfo FindMethodIncludingBasePrivate(Type type, string methodName)
             {
-                Type current = type;
-                while (current != null)
+                Type declaring = FindDeclaringType(type, methodName);
+                if (declaring == null)
                 {
-                    try
-                    {
-                        MethodInfo method = current.GetMethod(methodName, AllDeclared);
-                        if (method != null)
-                        {
-                            return method;
-                        }
-                    }
-                    catch (AmbiguousMatchException)
-                    {
-                        foreach (MethodInfo m in current.GetMethods(AllDeclared))
-                        {
-                            if (m.Name == methodName)
-                            {
-                                return m;
-                            }
-                        }
-                    }
-                    current = current.BaseType;
+                    return null;
                 }
-                return null;
+                try
+                {
+                    return declaring.GetMethod(methodName, GameLookupFlags);
+                }
+                catch (AmbiguousMatchException)
+                {
+                    MethodInfo firstFound = null;
+                    foreach (MethodInfo m in declaring.GetMethods(GameLookupFlags))
+                    {
+                        if (m.Name != methodName)
+                        {
+                            continue;
+                        }
+                        if (IsAllowedRPC(m))
+                        {
+                            return m;
+                        }
+                        if (firstFound == null)
+                        {
+                            firstFound = m;
+                        }
+                    }
+                    return firstFound;
+                }
             }
 
             public static void FindAndInvoke(object target, string methodName, object[] parameters)
             {
-                MethodInfo method = FindMethodIncludingBasePrivate(target.GetType(), methodName);
-                if (method != null)
+                Type declaring = FindDeclaringType(target.GetType(), methodName) ?? target.GetType();
+                declaring.InvokeMember(methodName, GameInvokeFlags, Type.DefaultBinder, target, parameters);
+            }
+
+            private static Type FindDeclaringType(Type type, string methodName)
+            {
+                for (Type current = type; current != null; current = current.BaseType)
                 {
-                    method.Invoke(target, parameters);
+                    try
+                    {
+                        if (current.GetMethod(methodName, AllDeclared) != null)
+                        {
+                            return current;
+                        }
+                    }
+                    catch (AmbiguousMatchException)
+                    {
+                        return current;
+                    }
                 }
+                return null;
+            }
+
+            private static bool IsAllowedRPC(MethodInfo method)
+            {
+                return method.GetCustomAttributes(typeof(AllowedRPCAttribute), true).Length > 0;
             }
         }
 
