@@ -36,8 +36,8 @@ namespace RocketLib.Settings
     /// <remarks>
     /// Settings are saved to the mod's ConfigPath directory (persists across Thunderstore updates).
     /// When loading settings with an older version, MigrateJson is called to transform the data,
-    /// and the migrated settings are automatically saved. If migration fails, the original file
-    /// is backed up and default settings are returned.
+    /// and the migrated settings are automatically saved. If the file can't be fully loaded, the
+    /// original is first backed up to {filename}.bak.
     /// </remarks>
     public class JsonModSettings
     {
@@ -133,8 +133,9 @@ namespace RocketLib.Settings
         /// <returns>The loaded settings, migrated settings, or default settings if loading failed</returns>
         /// <remarks>
         /// If the file version is less than CurrentVersion, MigrateJson is called and the migrated
-        /// settings are automatically saved. If migration throws an exception, the original file is
-        /// backed up to {filename}.bak and default settings are returned.
+        /// settings are automatically saved. A member whose value can't be converted keeps its default,
+        /// an unparsable file or a failed migration returns default settings, and in each case the file
+        /// is first backed up to {filename}.bak.
         /// </remarks>
         public static T Load<T>(UnityModManager.ModEntry modEntry) where T : JsonModSettings, new()
         {
@@ -167,16 +168,27 @@ namespace RocketLib.Settings
                     {
                         modEntry.Logger.Error($"Migration failed: {migrationEx.Message}");
                         modEntry.Logger.LogException(migrationEx);
-
-                        string backupPath = filepath + ".bak";
-                        File.Copy(filepath, backupPath, true);
-                        modEntry.Logger.Log($"Backed up old settings to {backupPath}");
-
+                        BackUp(filepath, modEntry);
                         return t;
                     }
                 }
 
-                T result = jObject.ToObject<T>();
+                bool salvaged = false;
+                JsonSerializer serializer = JsonSerializer.CreateDefault(new JsonSerializerSettings
+                {
+                    Error = (sender, args) =>
+                    {
+                        modEntry.Logger.Warning($"Can't read setting '{args.ErrorContext.Path}' in {filepath}, using its default: {args.ErrorContext.Error.Message}");
+                        args.ErrorContext.Handled = true;
+                        salvaged = true;
+                    }
+                });
+                T result = jObject.ToObject<T>(serializer);
+
+                if (salvaged)
+                {
+                    BackUp(filepath, modEntry);
+                }
 
                 if (fileVersion < t.CurrentVersion && result != null)
                 {
@@ -189,9 +201,25 @@ namespace RocketLib.Settings
             {
                 modEntry.Logger.Error($"Can't read {filepath}.");
                 modEntry.Logger.LogException(e);
+                BackUp(filepath, modEntry);
             }
 
             return t;
+        }
+
+        internal static void BackUp(string filepath, UnityModManager.ModEntry modEntry)
+        {
+            string backupPath = filepath + ".bak";
+            try
+            {
+                File.Copy(filepath, backupPath, true);
+                modEntry.Logger.Log($"Backed up old settings to {backupPath}");
+            }
+            catch (Exception e)
+            {
+                modEntry.Logger.Error($"Can't back up {filepath} to {backupPath}.");
+                modEntry.Logger.LogException(e);
+            }
         }
     }
 }

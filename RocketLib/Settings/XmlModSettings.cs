@@ -40,6 +40,7 @@ namespace RocketLib.Settings
         /// <typeparam name="T">The settings class type, must inherit from XmlModSettings</typeparam>
         /// <param name="modEntry">The mod entry to load settings for</param>
         /// <returns>The loaded settings, or recovered/default settings if loading failed</returns>
+        /// <remarks>When recovery is needed, the original file is first backed up to {filename}.bak.</remarks>
         public static new T Load<T>(UnityModManager.ModEntry modEntry) where T : XmlModSettings, new()
         {
             T settings = new T();
@@ -60,6 +61,7 @@ namespace RocketLib.Settings
             catch (Exception ex)
             {
                 RocketMain.Logger.Warning($"Couldn't read {settingsPath} ({ex.Message}), recovering what it still holds and using defaults for the rest.");
+                JsonModSettings.BackUp(settingsPath, modEntry);
                 return SettingsRecovery.TryRecoverSettings<T>(settingsPath, settings);
             }
         }

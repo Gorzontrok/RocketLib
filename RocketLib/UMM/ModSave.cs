@@ -61,7 +61,10 @@ namespace RocketLib.UMM
                 string filepath = modsave.GetPath(Main.Mod);
                 if (File.Exists(filepath))
                 {
-                    AllModKeyBindings.ReadFromJson(File.ReadAllText(filepath));
+                    if (!AllModKeyBindings.ReadFromJson(File.ReadAllText(filepath)))
+                    {
+                        BackUp(filepath, Main.Mod);
+                    }
                     Dictionary<string, KeyBindingForPlayers> modKeybindings;
                     AllModKeyBindings.TryGetAllKeyBindingsForMod(Main.Mod.Info.Id, out modKeybindings);
                     if (modKeybindings != null)
