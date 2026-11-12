@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using RocketLib.Menus.Utilities;
 using RocketLib.Utils;
+using TFBGames.Systems;
 using UnityEngine;
 
 namespace RocketLib.UI
@@ -72,7 +73,6 @@ namespace RocketLib.UI
         private const float SummaryDuration = 5f;
 
         private const float GatePollInterval = 1f;
-        private const float GateTimeout = 10f;
         private const float HostGateDeadline = 60f;
         private const float FontRetryInterval = 1f;
 
@@ -117,7 +117,6 @@ namespace RocketLib.UI
         internal static bool _mainMenuReached;
         private bool _anyHovered;
         private float _lastGatePoll = -GatePollInterval;
-        private float _mainMenuReachedTime = -1f;
         private float _hostCreatedTime;
         private bool _stylesBuilt;
         private bool _fontsResolved;
@@ -344,10 +343,6 @@ namespace RocketLib.UI
             {
                 return;
             }
-            if (_mainMenuReachedTime < 0f)
-            {
-                _mainMenuReachedTime = Time.unscaledTime;
-            }
 
             if (Time.unscaledTime - _lastGatePoll < GatePollInterval)
             {
@@ -355,7 +350,9 @@ namespace RocketLib.UI
             }
             _lastGatePoll = Time.unscaledTime;
 
-            if (FontManager.TryGetFont(BroforceFont.Pixel04B) != null || Time.unscaledTime - _mainMenuReachedTime >= GateTimeout)
+            // The font arrives with the persistent assets, so once they have all loaded it never will.
+            if (FontManager.TryGetFont(BroforceFont.Pixel04B) != null
+                || (GameSystems.ResourceManager != null && GameSystems.ResourceManager.AllPersistentAssetsLoaded))
             {
                 OpenGate();
             }
