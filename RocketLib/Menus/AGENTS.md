@@ -2,7 +2,7 @@
 
 For building menus, use the `rocketlib-custom-menus` skill.
 
-- `MenuRegistry.GetVisibleUniqueMenus` is the one place the game menus and MOD OPTIONS drop registrations for `isVisible` and duplicate display texts.
+- `MenuRegistry.GetVisibleUniqueMenus` is the one place the game menus and MOD OPTIONS drop registrations for `isVisible` and duplicate display texts. An `isVisible` that throws counts as false and logs one error per registration; a duplicate logs one warning per registration, naming the mod that owns the earlier item, or the game.
 - The `Menu.OnEnable` and `Menu.TransitionIn` patches recheck the main menu's injected items, and the `TransitionIn` patch alone the pause menu's (`PauseMenu.OnEnable` doesn't call base); both rebuild only when the set of visible items changes, ignoring order. MOD OPTIONS rebuilds its list when its entries or their order change. MOD OPTIONS keeps one cached instance for the main menu and one for the pause menu.
 - `MainMenu.SetupItems` adds the game's own items to `masterItems` on every call: reset `masterItems` to `desktopItems` (or `itemNames`) before calling `InstantiateItems` on the main menu again, or those items duplicate.
 - At every pause the pause menu resets `masterItems` from a copy it took in `Awake`, removes the items its conditions hide, then calls `InstantiateItems`: inject only from that method's prefix, or injected items vanish at the next pause.

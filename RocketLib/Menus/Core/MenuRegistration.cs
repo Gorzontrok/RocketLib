@@ -126,6 +126,45 @@ namespace RocketLib.Menus.Core
         // Visibility control
         public Func<Menu, bool> IsVisible { get; set; }
 
+        internal string ModName { get; set; }
+
+        private bool visibilityErrorLogged;
+        private bool duplicateTextWarned;
+
+        internal void WarnDuplicateText(MenuRegistration earlier)
+        {
+            if (duplicateTextWarned)
+            {
+                return;
+            }
+
+            duplicateTextWarned = true;
+            string earlierOwner = earlier == null ? "the game's own item" : $"an item from {earlier.ModName}";
+            RocketMain.Logger.Warning($"Menu item \"{DisplayText}\" from {ModName} is not shown in {TargetMenu} because {earlierOwner} already uses that text");
+        }
+
+        internal bool IsVisibleFrom(Menu menu)
+        {
+            if (IsVisible == null)
+            {
+                return true;
+            }
+
+            try
+            {
+                return IsVisible(menu);
+            }
+            catch (Exception ex)
+            {
+                if (!visibilityErrorLogged)
+                {
+                    visibilityErrorLogged = true;
+                    RocketMain.Logger.Error($"Menu item \"{DisplayText}\" from {ModName} is hidden because its isVisible check threw: {ex}");
+                }
+                return false;
+            }
+        }
+
         /// <summary>
         /// Opens the menu or executes the action
         /// </summary>
@@ -142,7 +181,14 @@ namespace RocketLib.Menus.Core
             else if (Kind == MenuKind.Action)
             {
                 // Just run the action, no menu to open
-                OnSelect?.Invoke(parentMenu);
+                try
+                {
+                    OnSelect?.Invoke(parentMenu);
+                }
+                catch (Exception ex)
+                {
+                    RocketMain.Logger.Error($"Menu item \"{DisplayText}\" from {ModName} did nothing because its onSelect threw: {ex}");
+                }
             }
         }
 

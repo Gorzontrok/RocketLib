@@ -34,7 +34,8 @@ namespace RocketLib.Menus.Core
                 Position = position,
                 PositionReference = positionReference,
                 Priority = priority,
-                IsVisible = isVisible
+                IsVisible = isVisible,
+                ModName = GetModName(onSelect ?? (Delegate)isVisible)
             };
 
             registeredMenus[registration.MenuId] = registration;
@@ -58,7 +59,8 @@ namespace RocketLib.Menus.Core
                 Position = position,
                 PositionReference = positionReference,
                 Priority = priority,
-                IsVisible = isVisible
+                IsVisible = isVisible,
+                ModName = typeof(T).Assembly.GetName().Name
             };
 
             registeredMenus[registration.MenuId] = registration;
@@ -82,7 +84,8 @@ namespace RocketLib.Menus.Core
                 Position = position,
                 PositionReference = positionReference,
                 Priority = priority,
-                IsVisible = isVisible
+                IsVisible = isVisible,
+                ModName = menuInstance.GetType().Assembly.GetName().Name
             };
 
             // Only BaseCustomMenu supports instances
@@ -103,6 +106,11 @@ namespace RocketLib.Menus.Core
             registeredMenus[registration.MenuId] = registration;
         }
 
+        private static string GetModName(Delegate callback)
+        {
+            return callback?.Method.DeclaringType?.Assembly.GetName().Name ?? "an unknown mod";
+        }
+
         /// <summary>
         /// Get all registrations for a specific target menu
         /// </summary>
@@ -113,12 +121,25 @@ namespace RocketLib.Menus.Core
 
         internal static List<MenuRegistration> GetVisibleUniqueMenus(TargetMenu targetMenu, Menu menu, IEnumerable<string> takenTexts = null)
         {
-            HashSet<string> usedTexts = new HashSet<string>(takenTexts ?? Enumerable.Empty<string>(), StringComparer.InvariantCultureIgnoreCase);
-            return registeredMenus.Values
-                .Where(r => r.TargetMenu == targetMenu)
-                .Where(r => r.IsVisible == null || r.IsVisible(menu))
-                .Where(r => usedTexts.Add(r.DisplayText))
-                .ToList();
+            Dictionary<string, MenuRegistration> textOwners = new Dictionary<string, MenuRegistration>(StringComparer.InvariantCultureIgnoreCase);
+            foreach (string text in (takenTexts ?? Enumerable.Empty<string>()).Where(text => text != null))
+            {
+                textOwners[text] = null;
+            }
+
+            List<MenuRegistration> visible = new List<MenuRegistration>();
+            foreach (MenuRegistration registration in registeredMenus.Values.Where(r => r.TargetMenu == targetMenu && r.IsVisibleFrom(menu)))
+            {
+                if (textOwners.TryGetValue(registration.DisplayText, out MenuRegistration owner))
+                {
+                    registration.WarnDuplicateText(owner);
+                    continue;
+                }
+
+                textOwners[registration.DisplayText] = registration;
+                visible.Add(registration);
+            }
+            return visible;
         }
 
         /// <summary>
