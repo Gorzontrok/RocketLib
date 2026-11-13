@@ -256,8 +256,9 @@ namespace RocketLib.Menus.Core
         {
             IsActive = true;
             lastInputTime = Time.time + 0.2f; // Add 200ms input delay to prevent click-through
-            wasAcceptPressed = false; // Reset input state
-            wasDeclinePressed = false;
+            // A button already held when the menu opens counts as pressed until it is released
+            wasAcceptPressed = true;
+            wasDeclinePressed = true;
 
             if (!(EnableTransition && parentGameMenu != null && parentGameMenu.name == "MainMenu"))
             {
@@ -282,6 +283,7 @@ namespace RocketLib.Menus.Core
                     parentGameMenu.gameObject.SetActive(false);
                 }
 
+                transform.localScale = Vector3.one;
                 RefreshLayout();
                 RestoreFocus();
 
@@ -374,6 +376,11 @@ namespace RocketLib.Menus.Core
                 InputReader.GetMenuInputCombined(ref up, ref down, ref left, ref right, ref accept, ref decline, 0);
             }
 
+            bool acceptJustPressed = accept && !wasAcceptPressed;
+            bool declineJustPressed = decline && !wasDeclinePressed;
+            wasAcceptPressed = accept;
+            wasDeclinePressed = decline;
+
             // Prevent any input during initial cooldown period
             if (Time.time < lastInputTime)
             {
@@ -399,19 +406,23 @@ namespace RocketLib.Menus.Core
                 lastInputTime = Time.time;
             }
 
-            // Track button press/release state for toggles
-            bool acceptJustPressed = accept && !wasAcceptPressed;
-            bool declineJustPressed = decline && !wasDeclinePressed;
-
             // Process navigation - only process activate on first press
-            if (up || down || left || right || acceptJustPressed)
+            if (navigationManager != null && (up || down || left || right || acceptJustPressed))
             {
-                navigationManager?.ProcessInput(
-                    left ? -1f : right ? 1f : 0f,
-                    up ? 1f : down ? -1f : 0f,
-                    acceptJustPressed, // Only activate on initial press, not hold
-                    declineJustPressed
-                );
+                LayoutElement focused = navigationManager.FocusedElement;
+                try
+                {
+                    navigationManager.ProcessInput(
+                        left ? -1f : right ? 1f : 0f,
+                        up ? 1f : down ? -1f : 0f,
+                        acceptJustPressed, // Only activate on initial press, not hold
+                        declineJustPressed
+                    );
+                }
+                catch (System.Exception ex)
+                {
+                    RocketMain.Logger.Error($"[FlexMenu] {GetType().Name}: element '{focused?.Name}' threw while handling input: {ex}");
+                }
             }
 
             if (declineJustPressed)
@@ -419,10 +430,6 @@ namespace RocketLib.Menus.Core
                 NavigationManager.PlayActionSound();
                 GoBack();
             }
-
-            // Update state for next frame
-            wasAcceptPressed = accept;
-            wasDeclinePressed = decline;
         }
 
         protected virtual void RestoreFocus()
