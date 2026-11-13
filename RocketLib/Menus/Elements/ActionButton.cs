@@ -151,7 +151,7 @@ namespace RocketLib.Menus.Elements
         {
             if (WidthMode == Layout.SizeMode.Auto)
             {
-                if (!boundsAvailable && gameObject != null)
+                if (!boundsAvailable)
                 {
                     MeasureAutoWidth();
                 }
