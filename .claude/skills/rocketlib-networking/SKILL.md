@@ -15,8 +15,8 @@ Write against the game's `Networking` namespace; RocketLib adds no API, only [pa
 ## 2. Write the method
 
 1. Mark it `[AllowedRPC]`.
-2. Give it a name no other method on its class or base classes uses: the receiver checks and invokes the first method of that name it finds, starting at the runtime type.
-3. Any access level works. **RocketLib**: a private method on a base class of the target's runtime type works too.
+2. Overloading the name on one class works: the receiver calls the overload whose parameter types fit the arguments, and accepts the call when any of them carries `[AllowedRPC]`. In a subclass, declare a method with the same name and parameter types as a base class's RPC method only as an override or with its own `[AllowedRPC]`: otherwise RPCs of that name to the subclass and the classes below it can be dropped or run the wrong method.
+3. Any access level works. **RocketLib**: a private method on a base class of the target's runtime type works too, unless that type or a class between the two declares a method of the same name.
 4. Use only these parameter types:
 
    | Type | Arrives as |
