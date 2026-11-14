@@ -20,7 +20,6 @@ namespace RocketLib.Menus.Elements
         private SpriteSM spriteSM;
         private MeshRenderer meshRenderer;
         private Material _material;
-        private bool _needsUpdate = true;
 
         private Material _imageMaterial;
 
@@ -30,7 +29,6 @@ namespace RocketLib.Menus.Elements
             set
             {
                 _imageMaterial = value;
-                _needsUpdate = true;
                 if (spriteSM != null)
                 {
                     UpdateSpriteSM();
@@ -46,7 +44,6 @@ namespace RocketLib.Menus.Elements
             set
             {
                 _texture = value;
-                _needsUpdate = true;
                 if (spriteSM != null)
                 {
                     UpdateSpriteSM();
@@ -135,10 +132,7 @@ namespace RocketLib.Menus.Elements
                                 spriteSM.offset = Vector3.zero;
                             }
 
-                            if (_needsUpdate)
-                            {
-                                UpdateSpriteSM();
-                            }
+                            UpdateSpriteSM();
                         }
                         catch (Exception)
                         {
@@ -161,18 +155,14 @@ namespace RocketLib.Menus.Elements
                 return;
             }
 
+            Texture2D texture = null;
+
             // Set material
             if (_imageMaterial != null)
             {
                 meshRenderer.material = _imageMaterial;
                 _material = _imageMaterial;
-
-                // Get texture from material
-                Texture mainTex = _imageMaterial.mainTexture;
-                if (mainTex != null && mainTex is Texture2D)
-                {
-                    SetupSpriteFromTexture((Texture2D)mainTex);
-                }
+                texture = _imageMaterial.mainTexture as Texture2D;
             }
             else if (_texture != null)
             {
@@ -200,48 +190,21 @@ namespace RocketLib.Menus.Elements
                 {
                     _material.mainTexture = _texture;
                     meshRenderer.material = _material;
-                    SetupSpriteFromTexture(_texture);
+                    texture = _texture;
                 }
             }
 
-            UpdateTint();
-            _needsUpdate = false;
-        }
-
-        private void SetupSpriteFromTexture(Texture2D texture)
-        {
-            if (spriteSM == null || texture == null)
+            if (texture != null)
             {
-                return;
+                // CalcUVs converts pixel coordinates through the sprite's own texture field
+                spriteSM.SetFieldValue("texture", texture);
+                ApplySpriteGeometry(texture);
             }
 
-            // Set pixel coordinates to show entire texture or specified region
-            // Use custom LowerLeftPixel if provided, otherwise default to bottom-left corner
-            spriteSM.lowerLeftPixel = LowerLeftPixel ?? new Vector2(0, texture.height);
-
-            // Use custom PixelDimensions if provided (for animated sprites), otherwise use full texture
-            Vector2 actualPixelDimensions = PixelDimensions ?? new Vector2(texture.width, texture.height);
-            spriteSM.pixelDimensions = actualPixelDimensions;
-
-            // Set world size based on actual pixel dimensions (may be a single frame)
-            float worldWidth = actualPixelDimensions.x / (float)PixelsPerUnit;
-            float worldHeight = actualPixelDimensions.y / (float)PixelsPerUnit;
-
-            spriteSM.width = worldWidth;
-            spriteSM.height = worldHeight;
-
-            spriteSM.offset = SpriteOffset ?? new Vector2(0, 0);
-
-            // Set texture reference using reflection like HighlightFactory does
-            spriteSM.SetFieldValue("texture", texture);
-
-            // Calculate and update UVs
-            spriteSM.CalcUVs();
-            spriteSM.UpdateUVs();
-
-            // Apply scaling after basic setup
-            ApplyScaling();
+            UpdateTint();
         }
+
+        private Texture2D DisplayedTexture => _imageMaterial != null ? _imageMaterial.mainTexture as Texture2D : _texture;
 
         private void UpdateTint()
         {
@@ -251,21 +214,15 @@ namespace RocketLib.Menus.Elements
             }
         }
 
-        private void ApplyScaling()
+        private void ApplySpriteGeometry(Texture2D texture)
         {
-            if (spriteSM == null || (_texture == null && _imageMaterial?.mainTexture == null))
-            {
-                return;
-            }
-
-            Texture2D tex = _texture ?? _imageMaterial.mainTexture as Texture2D;
-            if (tex == null)
+            if (spriteSM == null || texture == null)
             {
                 return;
             }
 
             // Use actual pixel dimensions (may be a single frame) for scaling
-            Vector2 actualPixelDimensions = PixelDimensions ?? new Vector2(tex.width, tex.height);
+            Vector2 actualPixelDimensions = PixelDimensions ?? new Vector2(texture.width, texture.height);
             float textureWidth = actualPixelDimensions.x / (float)PixelsPerUnit;
             float textureHeight = actualPixelDimensions.y / (float)PixelsPerUnit;
 
@@ -273,6 +230,12 @@ namespace RocketLib.Menus.Elements
             {
                 return;
             }
+
+            spriteSM.lowerLeftPixel = LowerLeftPixel ?? new Vector2(0, texture.height);
+            spriteSM.pixelDimensions = actualPixelDimensions;
+            spriteSM.offset = SpriteOffset ?? new Vector2(0, 0);
+            spriteSM.CalcUVs();
+            spriteSM.UpdateUVs();
 
             float targetWidth = ActualSize.x;
             float targetHeight = ActualSize.y;
@@ -304,19 +267,15 @@ namespace RocketLib.Menus.Elements
                     break;
             }
 
-            // Set the size directly on SpriteSM
-            spriteSM.width = newWidth;
-            spriteSM.height = newHeight;
+            // SetSize bakes offset into the mesh vertices
+            spriteSM.SetSize(newWidth, newHeight);
         }
 
         public override void UpdateLayout()
         {
             base.UpdateLayout();
 
-            if (spriteSM != null && (_texture != null || _imageMaterial != null))
-            {
-                ApplyScaling();
-            }
+            ApplySpriteGeometry(DisplayedTexture);
         }
 
 
