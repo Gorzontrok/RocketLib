@@ -253,8 +253,15 @@ namespace RocketLib.Collections
             private static string[] _all;
         }
 
+        /// <summary>Loads level <paramref name="levelNumber" /> of the named campaign for every player and refuses <see cref="GameMode.BroDown" /> with a logged error; when the level comes from a campaign, the game replaces any <paramref name="gameMode" /> but DeathMatch and Race with that campaign's own once it has loaded.</summary>
         public static void LoadLevel(string campaignName, bool hard = false, int levelNumber = 0, MapLoadMode loadMode = MapLoadMode.Campaign, GameMode gameMode = GameMode.Campaign)
         {
+            if (gameMode == GameMode.BroDown)
+            {
+                RocketMain.Logger.Error("Levels.LoadLevel can't start a brodown: the game starts one only itself, when a deathmatch, race or explosion run ends in a tie. No level was loaded; pass another GameMode.");
+                return;
+            }
+
             LevelSelectionController.ResetLevelAndGameModeToDefault();
             GameState.Instance.ResetToDefault();
             GameState.Instance.campaignName = campaignName;
@@ -266,8 +273,10 @@ namespace RocketLib.Collections
             LevelSelectionController.CurrentLevelNum = levelNumber;
             HeroUnlockController.Initialize();
 
-            Networking.Networking.AdminRPC<GameState>(PID.TargetOthers, true, new RpcSignature<GameState>(GameModeController.LoadNextSceneFade), GameState.Instance);
-            GameModeController.LoadNextSceneFade(GameState.Instance);
+            // LoadNextSceneFade nulls Map.MapData before its fade, and the running level's triggers keep reading it until the scene switches.
+            RpcSignature<GameState> loadScene = HeroController.InstanceExists ? new RpcSignature<GameState>(GameModeController.LoadNextScene) : new RpcSignature<GameState>(GameModeController.LoadNextSceneFade);
+            Networking.Networking.AdminRPC<GameState>(PID.TargetOthers, true, loadScene, GameState.Instance);
+            loadScene(GameState.Instance);
             RPCBatcher.FlushQueue();
         }
     }
