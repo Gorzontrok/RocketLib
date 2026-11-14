@@ -107,6 +107,7 @@ namespace RocketLib.Settings
         public static void Save<T>(T data, UnityModManager.ModEntry modEntry) where T : JsonModSettings, new()
         {
             Directory.CreateDirectory(modEntry.ConfigPath);
+            data.SettingsVersion = data.CurrentVersion;
             string filepath = data.GetPath(modEntry);
             try
             {
