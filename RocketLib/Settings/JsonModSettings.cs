@@ -134,7 +134,7 @@ namespace RocketLib.Settings
         /// <returns>The loaded settings, migrated settings, or default settings if loading failed</returns>
         /// <remarks>
         /// If the file version is less than CurrentVersion, MigrateJson is called and the migrated
-        /// settings are automatically saved. A member whose value can't be converted keeps its default,
+        /// settings are automatically saved. A value that can't be converted is skipped (its member keeps its default, or its collection loads without it),
         /// an unparsable file or a failed migration returns default settings, and in each case the file
         /// is first backed up to {filename}.bak.
         /// </remarks>
@@ -177,9 +177,10 @@ namespace RocketLib.Settings
                 bool salvaged = false;
                 JsonSerializer serializer = JsonSerializer.CreateDefault(new JsonSerializerSettings
                 {
+                    ContractResolver = ReplaceCollectionsResolver.Instance,
                     Error = (sender, args) =>
                     {
-                        modEntry.Logger.Warning($"Can't read setting '{args.ErrorContext.Path}' in {filepath}, using its default: {args.ErrorContext.Error.Message}");
+                        modEntry.Logger.Warning($"Can't read setting '{args.ErrorContext.Path}' in {filepath}, skipping it: {args.ErrorContext.Error.Message}");
                         args.ErrorContext.Handled = true;
                         salvaged = true;
                     }

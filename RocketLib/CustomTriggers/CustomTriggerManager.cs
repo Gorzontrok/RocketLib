@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using RocketLib.Settings;
 using UnityEngine;
 using static RocketLib.CustomTriggers.CustomTriggerPatches;
 
@@ -157,7 +158,7 @@ namespace RocketLib.CustomTriggers
                 JToken dataToken = wrapper["Data"];
                 if (dataToken != null)
                 {
-                    JsonConvert.PopulateObject(dataToken.ToString(), customInfo);
+                    JsonConvert.PopulateObject(dataToken.ToString(), customInfo, new JsonSerializerSettings { ContractResolver = ReplaceCollectionsResolver.Instance });
                 }
 
                 return customInfo;

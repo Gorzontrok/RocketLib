@@ -184,6 +184,7 @@
     <Compile Include="Menus\Elements\BroCard.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Utils\CreateTexture.cs" />
+    <Compile Include="Settings\ReplaceCollectionsResolver.cs" />
     <Compile Include="Settings\SettingsRecovery.cs" />
     <Compile Include="Settings\XmlModSettings.cs" />
     <Compile Include="Settings\JsonModSettings.cs" />
