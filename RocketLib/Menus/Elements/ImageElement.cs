@@ -161,7 +161,7 @@ namespace RocketLib.Menus.Elements
             if (_imageMaterial != null)
             {
                 meshRenderer.material = _imageMaterial;
-                _material = _imageMaterial;
+                DestroyOwnedMaterial();
                 texture = _imageMaterial.mainTexture as Texture2D;
             }
             else if (_texture != null)
@@ -202,6 +202,15 @@ namespace RocketLib.Menus.Elements
             }
 
             UpdateTint();
+        }
+
+        private void DestroyOwnedMaterial()
+        {
+            if (_material != null)
+            {
+                UnityEngine.Object.Destroy(_material);
+                _material = null;
+            }
         }
 
         private Texture2D DisplayedTexture => _imageMaterial != null ? _imageMaterial.mainTexture as Texture2D : _texture;
@@ -281,11 +290,7 @@ namespace RocketLib.Menus.Elements
 
         public override void Cleanup()
         {
-            if (_material != null && _imageMaterial == null)
-            {
-                UnityEngine.Object.Destroy(_material);
-                _material = null;
-            }
+            DestroyOwnedMaterial();
 
             if (spriteGO != null)
             {

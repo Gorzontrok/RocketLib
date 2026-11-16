@@ -16,12 +16,14 @@ namespace RocketLib.Menus.Elements
         private GameObject avatarGO;
         private SpriteSM avatarSprite;
         private MeshRenderer avatarRenderer;
+        private Material avatarMaterial;
 
         private GameObject nameGO;
         private TextMesh nameText;
 
         private GameObject spawnIndicatorGO;
         private SpriteRenderer spawnIndicatorSprite;
+        private Material spawnIndicatorMaterial;
 
         // Every card shares this sprite, so nothing may destroy it or its texture
         private static Sprite sharedCircleSprite;
@@ -286,8 +288,8 @@ namespace RocketLib.Menus.Elements
                     spawnIndicatorGO.transform.localScale = Vector3.one * desiredScale;
 
                     // Set sprite renderer material
-                    Material mat = new Material(Shader.Find("Sprites/Default"));
-                    spawnIndicatorSprite.material = mat;
+                    spawnIndicatorMaterial = new Material(Shader.Find("Sprites/Default"));
+                    spawnIndicatorSprite.material = spawnIndicatorMaterial;
                 }
 
                 UpdateSpawnIndicator();
@@ -390,9 +392,9 @@ namespace RocketLib.Menus.Elements
 
                 if (shader != null)
                 {
-                    Material mat = new Material(shader);
-                    mat.mainTexture = AvatarTexture;
-                    avatarRenderer.material = mat;
+                    avatarMaterial = new Material(shader);
+                    avatarMaterial.mainTexture = AvatarTexture;
+                    avatarRenderer.material = avatarMaterial;
 
                     avatarSprite.SetFieldValue("texture", AvatarTexture);
 
@@ -412,11 +414,11 @@ namespace RocketLib.Menus.Elements
         public void UpdateVisualState()
         {
             // Update avatar tinting based on lock state (no hover effect)
-            if (avatarRenderer != null && avatarRenderer.material != null)
+            if (avatarMaterial != null)
             {
                 Color tint = IsLocked ? LockedTintColor : Color.white;
                 // Don't apply hover brightness to avatar - looks weird
-                avatarRenderer.material.color = tint;
+                avatarMaterial.color = tint;
             }
 
             // Update spawn indicator
@@ -527,6 +529,18 @@ namespace RocketLib.Menus.Elements
 
         public override void Cleanup()
         {
+            if (avatarMaterial != null)
+            {
+                UnityEngine.Object.Destroy(avatarMaterial);
+                avatarMaterial = null;
+            }
+
+            if (spawnIndicatorMaterial != null)
+            {
+                UnityEngine.Object.Destroy(spawnIndicatorMaterial);
+                spawnIndicatorMaterial = null;
+            }
+
             avatarSprite = null;
             avatarRenderer = null;
             nameText = null;
