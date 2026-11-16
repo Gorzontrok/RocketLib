@@ -47,9 +47,9 @@ Every container adds `Children`, `Padding` (default 10f), `Spacing` (default 5f)
 - **`VerticalLayoutContainer(name = "VerticalContainer")`**: top to bottom; `ChildHorizontalAlignment` (default Left).
 - **`HorizontalLayoutContainer(name = "HorizontalContainer")`**: left to right; `ChildVerticalAlignment` (default Center).
 - **`GridLayoutContainer(name = "GridContainer")`**: equal cells filled left to right, top to bottom. `Columns` (2), `Rows` (0 = `ceil(children / Columns)`), `ColumnSpacing` and `RowSpacing` (10f, independent of `Spacing`), `CellHorizontalAlignment` and `CellVerticalAlignment` (Center).
-- **`PaginatedGridContainer(name = "PaginatedGridContainer")`**: `Columns` (5) × `Rows` (3) per page, `GridPadding` (15f), `GridSpacing` (no effect: cells always sit 10 apart), `EnableTransitions` (true), `TransitionDuration` (0.5f s), read-only `CurrentPage` (0-based) and `TotalPages`, `OnPageChanged` (`Action<int>`, new page index).
-  - Set `Columns`, `Rows` and `GridPadding` before `SetItems(List<LayoutElement>)`, which builds the pages.
-  - `SetParentMenu(FlexMenu)` is required: after each page change it runs the menu's `RefreshLayout()`, without which navigation stays on the previous page's items.
+- **`PaginatedGridContainer(name = "PaginatedGridContainer")`**: `Columns` (5) × `Rows` (3) per page, `GridPadding` (15f), `GridSpacing` (10f, the space between cells), `EnableTransitions` (true), `TransitionDuration` (0.5f s), read-only `CurrentPage` (0-based) and `TotalPages`, `OnPageChanged` (`Action<int>`, new page index; also fires at the end of every `SetItems`).
+  - Set `Columns`, `Rows`, `GridPadding` and `GridSpacing` before `SetItems(List<LayoutElement>)`, which builds the pages. A later `SetItems` replaces them and returns to the first page.
+  - `SetParentMenu(FlexMenu)` is required: after each page change, and after `SetItems` while the menu is open, it runs the menu's `RefreshLayout()`, without which navigation stays on the previous page's items.
   - `SetNavigationButtons(prev, next)` replaces the buttons' `OnClick`, sizes them 40×30, places them at the grid's edges and hides each on the first or last page.
   - `NextPage()` and `PreviousPage()` animate; `GoToPage(index)` jumps.
   - Only the current page's `ActionButton` and `BroCard` items are focusable.

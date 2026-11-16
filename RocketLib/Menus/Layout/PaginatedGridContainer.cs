@@ -72,9 +72,12 @@ namespace RocketLib.Menus.Layout
             // Clear existing pages
             foreach (GridLayoutContainer grid in gridPages)
             {
-                grid.Cleanup();
+                RemoveChild(grid);
             }
             gridPages.Clear();
+
+            CurrentPage = 0;
+            isTransitioning = false;
 
             allItems = new List<LayoutElement>(items);
 
@@ -92,6 +95,11 @@ namespace RocketLib.Menus.Layout
             // Set initial visibility
             UpdatePageVisibility();
             UpdateNavigationButtons();
+            OnPageChanged?.Invoke(CurrentPage);
+            if (parentMenu != null && parentMenu.IsActive)
+            {
+                parentMenu.RefreshLayout();
+            }
         }
 
         private GridLayoutContainer CreateGridPage(int pageIndex, int itemsPerPage)
@@ -101,7 +109,8 @@ namespace RocketLib.Menus.Layout
                 Name = $"GridPage_{pageIndex}",
                 Columns = Columns,
                 Rows = Rows,
-                Spacing = GridSpacing,
+                ColumnSpacing = GridSpacing,
+                RowSpacing = GridSpacing,
                 Padding = GridPadding,
                 WidthMode = SizeMode.Fill,
                 HeightMode = SizeMode.Fill,
