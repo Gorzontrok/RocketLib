@@ -246,14 +246,41 @@ namespace RocketLib.Network
                 {
                     return null;
                 }
+                MethodInfo method = GameLookup(declaring, methodName);
+                return FindAllowedOnlyOnRuntimeType(type, declaring, method, methodName) ?? method;
+            }
+
+            public static void FindAndInvoke(object target, string methodName, object[] parameters)
+            {
+                Type type = target.GetType();
+                Type declaring = FindDeclaringType(type, methodName) ?? type;
+                if (declaring != type && FindAllowedOnlyOnRuntimeType(type, declaring, GameLookup(declaring, methodName), methodName) != null)
+                {
+                    declaring = type;
+                }
+                declaring.InvokeMember(methodName, GameInvokeFlags, Type.DefaultBinder, target, parameters);
+            }
+
+            private static MethodInfo FindAllowedOnlyOnRuntimeType(Type type, Type declaring, MethodInfo declaringMethod, string methodName)
+            {
+                if (declaring == type || IsAllowedRPC(declaringMethod))
+                {
+                    return null;
+                }
+                MethodInfo method = GameLookup(type, methodName);
+                return IsAllowedRPC(method) ? method : null;
+            }
+
+            private static MethodInfo GameLookup(Type type, string methodName)
+            {
                 try
                 {
-                    return declaring.GetMethod(methodName, GameLookupFlags);
+                    return type.GetMethod(methodName, GameLookupFlags);
                 }
                 catch (AmbiguousMatchException)
                 {
                     MethodInfo firstFound = null;
-                    foreach (MethodInfo m in declaring.GetMethods(GameLookupFlags))
+                    foreach (MethodInfo m in type.GetMethods(GameLookupFlags))
                     {
                         if (m.Name != methodName)
                         {
@@ -270,12 +297,6 @@ namespace RocketLib.Network
                     }
                     return firstFound;
                 }
-            }
-
-            public static void FindAndInvoke(object target, string methodName, object[] parameters)
-            {
-                Type declaring = FindDeclaringType(target.GetType(), methodName) ?? target.GetType();
-                declaring.InvokeMember(methodName, GameInvokeFlags, Type.DefaultBinder, target, parameters);
             }
 
             private static Type FindDeclaringType(Type type, string methodName)
@@ -299,7 +320,7 @@ namespace RocketLib.Network
 
             private static bool IsAllowedRPC(MethodInfo method)
             {
-                return method.GetCustomAttributes(typeof(AllowedRPCAttribute), true).Length > 0;
+                return method != null && method.GetCustomAttributes(typeof(AllowedRPCAttribute), true).Length > 0;
             }
         }
 
