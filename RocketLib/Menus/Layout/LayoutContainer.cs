@@ -70,7 +70,7 @@ namespace RocketLib.Menus.Layout
                 Camera mainCamera = Camera.main;
                 if (mainCamera != null && mainCamera.orthographic)
                 {
-                    float cameraHeight = mainCamera.orthographicSize * 2f;
+                    float cameraHeight = GetSettledOrthographicSize(mainCamera) * 2f;
                     float cameraWidth = cameraHeight * mainCamera.aspect;
 
                     ActualSize = new Vector2(cameraWidth, cameraHeight);
@@ -100,6 +100,17 @@ namespace RocketLib.Menus.Layout
             }
         }
 
+        private static float GetSettledOrthographicSize(Camera camera)
+        {
+            ZoomInCamera zoomInCamera = camera.GetComponent<ZoomInCamera>();
+            // The main menu's ZoomInCamera doubles the camera's size when its scene starts and eases it back to targetOrthoSize
+            if (zoomInCamera != null && zoomInCamera.enabled)
+            {
+                return zoomInCamera.GetFieldValue<float>("targetOrthoSize");
+            }
+            return camera.orthographicSize;
+        }
+
         /// <summary>
         /// Abstract method for subclasses to implement their specific layout algorithm
         /// </summary>
@@ -121,10 +132,11 @@ namespace RocketLib.Menus.Layout
                 return;
             }
 
-            float cameraHeight = mainCamera.orthographicSize * 2f;
+            float orthographicSize = GetSettledOrthographicSize(mainCamera);
+            float cameraHeight = orthographicSize * 2f;
             float cameraWidth = cameraHeight * mainCamera.aspect;
-            top = mainCamera.orthographicSize;
-            bottom = -mainCamera.orthographicSize;
+            top = orthographicSize;
+            bottom = -orthographicSize;
             left = -(cameraWidth / 2f);
             right = cameraWidth / 2f;
         }
