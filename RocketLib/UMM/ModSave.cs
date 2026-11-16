@@ -39,11 +39,6 @@ namespace RocketLib.UMM
         /// </summary>
         public KeyBindingForPlayers gesture5;
 
-        /// <summary>
-        /// Sing (Unused)
-        /// </summary>
-        public KeyBindingForPlayers gesture6;
-
 
         public void Save()
         {
@@ -75,7 +70,6 @@ namespace RocketLib.UMM
                         modKeybindings.TryGetValue("Gesture 3", out modsave.gesture3);
                         modKeybindings.TryGetValue("Gesture 4", out modsave.gesture4);
                         modKeybindings.TryGetValue("Gesture 5", out modsave.gesture5);
-                        modKeybindings.TryGetValue("Gesture 6", out modsave.gesture6);
                     }
                     return modsave;
                 }
@@ -113,10 +107,6 @@ namespace RocketLib.UMM
                 if (gesture5 == null)
                 {
                     gesture5 = new KeyBindingForPlayers(Main.Mod.Info.Id, "Gesture 5");
-                }
-                if (gesture6 == null)
-                {
-                    gesture6 = new KeyBindingForPlayers(Main.Mod.Info.Id, "Gesture 6");
                 }
             }
             catch (Exception e)
