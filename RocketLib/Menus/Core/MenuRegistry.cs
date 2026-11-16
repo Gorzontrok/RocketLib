@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
+using Localisation;
 using UnityEngine;
 
 namespace RocketLib.Menus.Core
@@ -14,6 +17,7 @@ namespace RocketLib.Menus.Core
         // Single storage for all registrations
         private static readonly Dictionary<string, MenuRegistration> registeredMenus = new Dictionary<string, MenuRegistration>();
         private static readonly Dictionary<string, Action<Menu>> menuActions = new Dictionary<string, Action<Menu>>();
+        private static readonly Dictionary<Type, List<FieldInfo>> awakeIndexFields = new Dictionary<Type, List<FieldInfo>>();
 
         /// <summary>
         /// Register a custom action (no menu, just code to run)
@@ -216,7 +220,8 @@ namespace RocketLib.Menus.Core
 
         internal static void RefreshInjectedItems(Menu menu)
         {
-            if (!(menu is MainMenu || menu is PauseMenu) || !menu.isActiveAndEnabled || menu.MasterItems == null
+            TargetMenu? targetMenu = GetTargetMenuType(menu);
+            if (!targetMenu.HasValue || !menu.isActiveAndEnabled || menu.MasterItems == null
                 || Traverse.Create(menu).Field<Localisation.MenuBarItemUI[]>("items").Value == null)
             {
                 return;
@@ -224,7 +229,7 @@ namespace RocketLib.Menus.Core
 
             MenuBarItem[] gameItems = GetGameItems(menu);
             HashSet<string> shown = new HashSet<string>(menu.MasterItems.Where(IsInjectedItem).Select(item => item.invokeMethod));
-            List<string> visible = GetItemsToInject(GetTargetMenuType(menu).Value, menu, gameItems).Select(r => $"RocketLib_{r.MenuId}").ToList();
+            List<string> visible = GetItemsToInject(targetMenu.Value, menu, gameItems).Select(r => $"RocketLib_{r.MenuId}").ToList();
             if (shown.SetEquals(visible))
             {
                 return;
@@ -236,12 +241,84 @@ namespace RocketLib.Menus.Core
                 return;
             }
 
+            if (menu is OptionsMenu)
+            {
+                RebuildOptionsMenu(menu, typeof(OptionsMenu));
+                return;
+            }
+
+            if (menu is InGameOptionsMenu)
+            {
+                RebuildOptionsMenu(menu, typeof(InGameOptionsMenu));
+                return;
+            }
+
             // MainMenu.SetupItems adds its items to masterItems on every call, so start again from the items Menu.Awake starts from
             string selected = menu.GetSelectedItem()?.name;
             menu.MasterItems = menu.desktopItems != null && menu.desktopItems.Length > 0 ? menu.desktopItems : menu.itemNames;
             menu.InstantiateItems();
             int selectedIndex = Array.FindIndex(menu.MasterItems, item => item.name == selected);
             Traverse.Create(menu).Field("highlightIndex").SetValue(Mathf.Max(selectedIndex, 0));
+        }
+
+        private static void RebuildOptionsMenu(Menu menu, Type menuType)
+        {
+            List<FieldInfo> indexFields = GetAwakeIndexFields(menuType);
+            if (indexFields.Count == 0)
+            {
+                RocketMain.Logger.Warning($"Found no item indices in {menuType.Name}.Awake, so its items were not rebuilt");
+                return;
+            }
+
+            Traverse traverse = Traverse.Create(menu);
+            bool subscribed = HasTextChangedHandlers(menu, traverse.Field<MenuBarItemUI[]>("items").Value);
+            string selected = menu.GetSelectedItem()?.name;
+            Dictionary<FieldInfo, string> indexedNames = indexFields.ToDictionary(field => field, field => GetItemName(menu, (int)field.GetValue(menu)));
+
+            menu.InstantiateItems();
+
+            foreach (KeyValuePair<FieldInfo, string> indexedName in indexedNames.Where(pair => pair.Value != null))
+            {
+                indexedName.Key.SetValue(menu, traverse.Method("FindIndexOf", indexedName.Value).GetValue<int>());
+            }
+            int selectedIndex = Array.FindIndex(menu.MasterItems, item => item.name == selected);
+            traverse.Field("highlightIndex").SetValue(Mathf.Max(selectedIndex, 0));
+
+            if (subscribed)
+            {
+                traverse.Method("SubscribeToTextChanged").GetValue();
+            }
+            traverse.Method("UpdateMenuText").GetValue();
+        }
+
+        private static List<FieldInfo> GetAwakeIndexFields(Type menuType)
+        {
+            if (!awakeIndexFields.TryGetValue(menuType, out List<FieldInfo> fields))
+            {
+                MethodInfo findIndexOf = AccessTools.Method(typeof(Menu), "FindIndexOf");
+                List<CodeInstruction> instructions = PatchProcessor.GetOriginalInstructions(AccessTools.DeclaredMethod(menuType, "Awake"));
+                fields = instructions
+                    .Where((instruction, i) => i > 0 && instruction.opcode == OpCodes.Stfld && instructions[i - 1].Calls(findIndexOf))
+                    .Select(instruction => (FieldInfo)instruction.operand)
+                    .ToList();
+                awakeIndexFields[menuType] = fields;
+            }
+            return fields;
+        }
+
+        private static string GetItemName(Menu menu, int index)
+        {
+            return index >= 0 && index < menu.MasterItems.Length ? menu.MasterItems[index].name : null;
+        }
+
+        private static bool HasTextChangedHandlers(Menu menu, MenuBarItemUI[] items)
+        {
+            return items
+                .Where(item => item != null)
+                .Select(item => item.GetComponent<LocalisedMenuItem>())
+                .Where(localised => localised != null)
+                .Select(localised => Traverse.Create(localised).Field<Action>("postLanguageChange").Value)
+                .Any(handlers => handlers != null && handlers.GetInvocationList().Any(handler => ReferenceEquals(handler.Target, menu)));
         }
 
         /// <summary>

@@ -34,7 +34,7 @@ Start from the chosen type's class and registration (`SimpleSubmenu` needs neith
 - `positionReference` matches an existing item's `name`, ignoring case. The name can differ from the text shown: the main menu's `EXIT` is named `EXIT GAME`.
 - An item is skipped when its `isVisible` returns false for the menu (nothing logged; one that throws counts as false and logs one error), or its display text matches, ignoring case, an existing item's name or an earlier visible registration's text, another mod's included (one warning names the mod that registered the earlier item, or the game for its own). Make every display text unique to the mod.
 - With `targetMenu: TargetMenu.ModOptions` the entry goes into the shared MOD OPTIONS submenu, uppercased and ordered as the API reference's Placement section states; `position` and `positionReference` are ignored. The MOD OPTIONS button appears after OPTIONS in the main and pause menus while at least one such registration is visible from that menu, and each `isVisible` gets that main or pause menu.
-- The main and pause menus recheck their items' `isVisible` whenever they open, and MOD OPTIONS rechecks its entries whenever it opens, so a change shows on the next open. The options menus check theirs once per scene, when the game builds the menu's items, so a change there shows after the next scene load.
+- The main, pause and options menus recheck their items' `isVisible` whenever they open, and MOD OPTIONS rechecks its entries whenever it opens, so a change shows on the next open.
 
 ## References
 
