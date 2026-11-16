@@ -125,7 +125,9 @@ namespace RocketLib.CustomTriggers
         /// </summary>
         internal static void OnLevelStart()
         {
-            foreach (Action callback in onLevelEndCallbacks)
+            List<Action> endCallbacks = new List<Action>(onLevelEndCallbacks);
+            onLevelEndCallbacks.Clear();
+            foreach (Action callback in endCallbacks)
             {
                 try
                 {
@@ -136,7 +138,6 @@ namespace RocketLib.CustomTriggers
                     RocketMain.Logger.Log("Error in level end callback: " + ex.ToString());
                 }
             }
-            onLevelEndCallbacks.Clear();
 
             currentState.Clear();
             foreach (KeyValuePair<string, object> kvp in stagingState)
@@ -145,7 +146,9 @@ namespace RocketLib.CustomTriggers
             }
             stagingState.Clear();
 
-            foreach (Action callback in onLevelStartCallbacks)
+            List<Action> startCallbacks = new List<Action>(onLevelStartCallbacks);
+            onLevelStartCallbacks.Clear();
+            foreach (Action callback in startCallbacks)
             {
                 try
                 {
@@ -156,7 +159,6 @@ namespace RocketLib.CustomTriggers
                     RocketMain.Logger.Log("Error in level start callback: " + ex.ToString());
                 }
             }
-            onLevelStartCallbacks.Clear();
         }
     }
 }
