@@ -101,7 +101,7 @@ FlexMenu.activeMenu
 - **Input**: a menu takes input during the zoom-in. Accept or cancel held when a menu opens does nothing until released.
 - **Return target**: `FlexMenu.SetReturnTarget(menu)` before launching a level makes RocketLib open a menu of that type and `instanceId` instead of the main menu the next time the main menu scene starts, once. It stores only the type and `instanceId`; the level's scene load destroys the menu, so RocketLib creates a new one with the main menu as its parent, no parent FlexMenu and none of the state its opener set.
   - Set it only on a menu that builds itself from its type and `instanceId` alone, never on one its opener fills in after `Show` (a detail page); from such a page, set it on the menu that opened the page.
-  - A level that ends elsewhere first (world map, next level) leaves it pending until a main menu load, so set it right before a launch that returns to the main menu and call `FlexMenu.ClearReturnTarget()` when that launch is cancelled.
+  - A level that ends elsewhere first (world map, next level) leaves it pending until a main menu load, so set it right before a launch that returns to the main menu and call `FlexMenu.ClearReturnTarget()` when that launch is canceled.
 
 ## MenuRegistry
 

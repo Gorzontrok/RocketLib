@@ -76,7 +76,7 @@ namespace RocketLib.UI
         private const float HostGateDeadline = 60f;
         private const float FontRetryInterval = 1f;
 
-        // IMGUI windows draw over every behaviour at depth 1 or more, so toasts sit below zero to stay above them
+        // IMGUI windows draw over every behavior at depth 1 or more, so toasts sit below zero to stay above them
         private const int DrawDepth = -1000;
 
         private static NotificationHost _instance;

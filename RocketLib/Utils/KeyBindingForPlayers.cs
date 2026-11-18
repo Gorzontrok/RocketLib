@@ -66,7 +66,7 @@ namespace RocketLib
         /// <param name="modName"></param>
         /// <param name="keyName"></param>
         /// <param name="keybinding"></param>
-        /// <returns>True if it was found, false otherise</returns>
+        /// <returns>True if it was found, false otherwise</returns>
         public static bool TryGetKeyBinding(string modName, string keyName, out KeyBindingForPlayers keybinding)
         {
             keybinding = null;
@@ -89,7 +89,7 @@ namespace RocketLib
         /// </summary>
         /// <param name="modName">Mod to find keybinds for</param>
         /// <param name="modKeyBindings">Dictionary containing all the keybinds for this mod</param>
-        /// <returns>True if it was found, false otherise</returns>
+        /// <returns>True if it was found, false otherwise</returns>
         public static bool TryGetAllKeyBindingsForMod(string modName, out Dictionary<string, KeyBindingForPlayers> modKeyBindings)
         {
             modKeyBindings = null;

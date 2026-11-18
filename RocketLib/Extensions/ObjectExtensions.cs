@@ -12,7 +12,7 @@ public static class ObjectExtensions
         UnityEngine.Object.Destroy(target);
     }
 
-    // Credits: Deadcows/MyBox | Licence: MIT
+    // Credits: Deadcows/MyBox | License: MIT
     /// <summary>
     /// Check if this is a particular type.
     /// </summary>
@@ -21,7 +21,7 @@ public static class ObjectExtensions
         return source is T;
     }
 
-    // Credits: Deadcows/MyBox | Licence: MIT
+    // Credits: Deadcows/MyBox | License: MIT
     /// <summary>
     /// Cast to a different type, exception-safe.
     /// </summary>

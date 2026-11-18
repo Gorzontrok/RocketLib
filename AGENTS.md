@@ -2,7 +2,7 @@
 
 RocketLib is a Unity Mod Manager mod that BroMaker and other Broforce mods use as a shared library.
 
-A change to RocketLib's public API or behaviour updates, in the same change, any [BroforceMods wiki](https://github.com/alexneargarder/BroforceMods/wiki) page documenting it.
+A change to RocketLib's public API or behavior updates, in the same change, any [BroforceMods wiki](https://github.com/alexneargarder/BroforceMods/wiki) page documenting it.
 
 `Scripts/BroforceModBuild.targets`, `Scripts/Makefile.common`, `Scripts/BroforceMods.DotSettings`, `.editorconfig` and `LocalBroforcePath.example.props` are synced from [Broforce-Templates](https://github.com/alexneargarder/Broforce-Templates): edit them there, never here. Build-system facts: [Broforce-Templates' `Scripts/AGENTS.md`](https://github.com/alexneargarder/Broforce-Templates/blob/master/Scripts/AGENTS.md).
 

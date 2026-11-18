@@ -316,8 +316,8 @@ namespace RocketLib.Menus.Core
             return items
                 .Where(item => item != null)
                 .Select(item => item.GetComponent<LocalisedMenuItem>())
-                .Where(localised => localised != null)
-                .Select(localised => Traverse.Create(localised).Field<Action>("postLanguageChange").Value)
+                .Where(localized => localized != null)
+                .Select(localized => Traverse.Create(localized).Field<Action>("postLanguageChange").Value)
                 .Any(handlers => handlers != null && handlers.GetInvocationList().Any(handler => ReferenceEquals(handler.Target, menu)));
         }
 
