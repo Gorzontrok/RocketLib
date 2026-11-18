@@ -51,7 +51,6 @@ namespace RocketLib
         private static void AddPassword(GamePassword password)
         {
             _passwords.Add(password);
-            RocketMain.Logger.Debug("added password");
         }
     }
 

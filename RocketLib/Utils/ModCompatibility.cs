@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -66,8 +65,6 @@ namespace RocketLib.Utils
 
         internal static void ReportStartup()
         {
-            Stopwatch timer = Stopwatch.StartNew();
-            int checkedMods = 0;
             using (ReferenceScanner scanner = CreateScanner())
             {
                 foreach (UnityModManager.ModEntry mod in UnityModManager.modEntries)
@@ -78,15 +75,10 @@ namespace RocketLib.Utils
                     }
 
                     ReferenceScanResult result = scanner.Scan(Path.Combine(mod.Path, mod.Info.AssemblyName));
-                    if (result.Checked)
-                    {
-                        checkedMods++;
-                    }
                     string name = string.IsNullOrEmpty(mod.Info.DisplayName) ? mod.Info.Id : mod.Info.DisplayName;
                     ReportMod(StripRichText(name), mod.Info.AssemblyName, result, mod.ErrorOnLoading);
                 }
             }
-            RocketMain.Logger.Log("Checked " + checkedMods + " mods for compatibility in " + timer.ElapsedMilliseconds + " ms.");
         }
 
         private static void ReportMod(string name, string dll, ReferenceScanResult result, bool failedToLoad)
