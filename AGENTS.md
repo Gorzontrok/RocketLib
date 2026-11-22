@@ -2,15 +2,21 @@
 
 RocketLib is a Unity Mod Manager mod that BroMaker and other Broforce mods use as a shared library.
 
+A RocketLib feature is added, kept or removed on whether it is useful for writing mods: judge it by what a mod could do with it, never by which mods exist today or what they use.
+
+What a RocketLib change breaks is a different question: settle it by searching the repos that build on RocketLib ([Bro-Maker](https://github.com/Gorzontrok/Bro-Maker), [BroforceMods](https://github.com/alexneargarder/BroforceMods), [Mods-Broforce](https://github.com/Gorzontrok/Mods-Broforce), [CustomBros](https://github.com/Gorzontrok/CustomBros), [BroforceOverhaulProject](https://github.com/Gorzontrok/BroforceOverhaulProject)), never by supposing a mod that isn't among them. Also run `make compat-check`, which names the published Thunderstore mods the build breaks, including breaks a source search misses: an added optional parameter, a changed return type or a field turned property can compile from source but leave a DLL built before it referencing a member that no longer exists.
+
 A change to RocketLib's public API or behavior updates, in the same change, any [BroforceMods wiki](https://github.com/alexneargarder/BroforceMods/wiki) page documenting it.
 
 `Scripts/BroforceModBuild.targets`, `Scripts/Makefile.common`, `Scripts/BroforceMods.DotSettings`, `.editorconfig` and `LocalBroforcePath.example.props` are synced from [Broforce-Templates](https://github.com/alexneargarder/Broforce-Templates): edit them there, never here. Build-system facts: [Broforce-Templates' `Scripts/AGENTS.md`](https://github.com/alexneargarder/Broforce-Templates/blob/master/Scripts/AGENTS.md).
+
+Install RocketLib only through its build (`make build`), never by copying a DLL by hand.
 
 ## Logging
 
 - Never call `UnityEngine.Debug.Log`: its output never reaches the Unity Mod Manager (UMM) log.
 - Inside RocketLib, log through `RocketMain.Logger.Log(...)`; it is internal, so other mods can't reach it.
-- Mods that use RocketLib log through their own framework: `Main.mod.Logger.Log(...)` in a UMM mod, `BMLogger.Log(...)` in a BroMaker bro.
+- Mods that use RocketLib log through their own framework: `Main.mod.Logger.Log(...)` in a UMM mod, `this.Log(...)` (BroMakerLib's `ICustomHero` extension) in a BroMaker bro's hero class and `BMLogger.Log(...)` in its other classes.
 - For file logging, extend RocketLib's logger; never write ad-hoc file output in a mod.
 
 ## Logs
@@ -18,11 +24,21 @@ A change to RocketLib's public API or behavior updates, in the same change, any 
 - **UMM log** (UMM's and every mod logger's output): `UMM/Core/Log.txt` in the r2modman profile the game ran with, under `%AppData%\r2modmanPlus-local\Broforce\profiles\<profile>\` on Windows and `~/.config/r2modmanPlus-local/Broforce/profiles/<profile>/` on Linux.
 - **Unity player log** (the engine's log from process start, overwritten each launch): read it when the UMM log is missing, for engine errors and for native crashes. Windows `%USERPROFILE%\AppData\LocalLow\Free Lives\Broforce\output_log.txt`; native Linux `~/.config/unity3d/Free Lives/Broforce/Player.log`; Proton `<Steam library>/steamapps/compatdata/274190/pfx/drive_c/users/steamuser/AppData/LocalLow/Free Lives/Broforce/output_log.txt`.
 
+## In-game testing
+
+- Before reporting a game run, account for every crash, error, exception and BroMaker Issues entry its log holds: trace it to its cause in source, or show it in a vanilla or default-branch run of the same steps.
+- Never crash the game on purpose, or drive it with a load normal play doesn't produce.
+- A change a player meets in game is done once the scenario scripts [unity-inspector-mcp's `scripts/README.md`](https://github.com/alexneargarder/unity-inspector-mcp/blob/master/scripts/README.md) names for it pass on the final build, with every new UMM log line fixed or explained.
+
 ## Code style
 
 - Comment only a genuinely complex algorithm or an engine or runtime gotcha the code can't show: at most two lines, at the point of use, never wrapped to a column width. No labels, rationale, ordering or coupling notes, contracts, restatements, deletions or history; keep existing label comments.
 - No doc blocks on files, classes, methods or fields, except a one-sentence XML `///` comment on a public API another project calls.
 - Run `make cleanup-changed` (ReSharper cleanup of changed C# lines) before every commit, never during feature work; `BASE=main` adds the branch's committed changes.
+
+## Commits
+
+- A commit is one subject line with no body: an imperative verb first, naming at most its two largest changes, with no trailing period and no version number except in a `Release vX.Y.Z` commit.
 
 ## Changelogs
 
