@@ -2,6 +2,7 @@
 
 [Thunderstore Page](https://thunderstore.io/c/broforce/p/RocketLib/RocketLib/)  
 [Guides](https://github.com/alexneargarder/BroforceMods/wiki/RocketLib) for each feature are on the BroforceMods wiki.  
+If you're new to Broforce modding, start with the [getting started guide](https://github.com/alexneargarder/Broforce-Templates/blob/master/ONBOARDING.md).  
 This is a collection of tools I use in my mods.
 
 **What's Inside :**  
