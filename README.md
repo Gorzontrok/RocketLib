@@ -1,6 +1,7 @@
 # RocketLib
 
 [Thunderstore Page](https://thunderstore.io/c/broforce/p/RocketLib/RocketLib/)  
+[Guides](https://github.com/alexneargarder/BroforceMods/wiki/RocketLib) for each feature are on the BroforceMods wiki.  
 This is a collection of tools I use in my mods.
 
 **What's Inside :**  

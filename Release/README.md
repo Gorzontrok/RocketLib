@@ -7,7 +7,7 @@ This is a collection of useful tools for modding Broforce.
 - Custom menu library with multiple layout options (vertical, horizontal, grid, paginated) and menu elements
 - Custom trigger library for creating new trigger actions for Broforce's level editor system
 - Extension methods for GameObject, Component, Unit, Projectile, Harmony, etc
-- Collections for heroes, levels, pickups, and doodads
+- Collections for heroes, levels, pickups, pocketed special ammo, and player and team numbers
 - Keybinding system with keyboard and controller support
 - Debug drawing utilities for lines, rectangles, and crosshairs
 - Tools for loading sprites and sounds
