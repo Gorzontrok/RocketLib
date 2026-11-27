@@ -2,7 +2,7 @@
   "Id": "RocketLib",
   "DisplayName": "RocketLib",
   "Author": "Gorzontrok",
-  "Version": "2.4.4",
+  "Version": "2.5.0",
   "AssemblyName": "RocketLib.dll",
   "EntryMethod": "RocketLib.UMM.Main.Load"
 }
