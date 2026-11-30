@@ -22,7 +22,7 @@ Install RocketLib only through its build (`make build`), never by copying a DLL 
 ## Logs
 
 - **UMM log** (UMM's and every mod logger's output): `UMM/Core/Log.txt` in the r2modman profile the game ran with, under `%AppData%\r2modmanPlus-local\Broforce\profiles\<profile>\` on Windows and `~/.config/r2modmanPlus-local/Broforce/profiles/<profile>/` on Linux.
-- **Unity player log** (the engine's log from process start, overwritten each launch): read it when the UMM log is missing, for engine errors and for native crashes. Windows `%USERPROFILE%\AppData\LocalLow\Free Lives\Broforce\output_log.txt`; native Linux `~/.config/unity3d/Free Lives/Broforce/Player.log`; Proton `<Steam library>/steamapps/compatdata/274190/pfx/drive_c/users/steamuser/AppData/LocalLow/Free Lives/Broforce/output_log.txt`.
+- **Unity player log** (the engine's log from process start, overwritten each launch): read it when the UMM log is missing or doesn't record the failure being traced. Windows `%USERPROFILE%\AppData\LocalLow\Free Lives\Broforce\output_log.txt`; native Linux `~/.config/unity3d/Free Lives/Broforce/Player.log`; Proton `<Steam library>/steamapps/compatdata/274190/pfx/drive_c/users/steamuser/AppData/LocalLow/Free Lives/Broforce/output_log.txt`.
 
 ## In-game testing
 
@@ -33,7 +33,7 @@ Install RocketLib only through its build (`make build`), never by copying a DLL 
 ## Code style
 
 - Comment only a genuinely complex algorithm or an engine or runtime gotcha the code can't show: at most two lines, at the point of use, never wrapped to a column width. No labels, rationale, ordering or coupling notes, contracts, restatements, deletions or history; keep existing label comments.
-- No doc blocks on files, classes, methods or fields, except a one-sentence XML `///` comment on a public API another project calls.
+- No doc blocks, except a one-sentence XML `///` comment on a public API another project calls.
 - Run `make cleanup-changed` (ReSharper cleanup of changed C# lines) before every commit, never during feature work; `BASE=main` adds the branch's committed changes.
 
 ## Commits
