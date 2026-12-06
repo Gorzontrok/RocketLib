@@ -1,4 +1,6 @@
-## v2.4.4 (unreleased)
+## v2.4.4
+- 同步本机当前部署的 RocketLib DLL 和安装信息，包含本机联机开发改动。
+- 本次仅打包既有部署产物，未重新编译或新增实机验收。
 - Fixed error in log on startup when Logs directory doesn't exist.
 - Added an in-game notification overlay that mods can use to show messages.
 
