@@ -11,13 +11,13 @@ This is a collection of tools I use in my mods.
 
 ## Installation
 
-* The all and [latest](./Release/RocketLib.zip) release are in the [Release](./Release/) folder.
+* 当前 fork 安装包：[RocketLib 2.4.4](./Release/RocketLib-RocketLib-2.4.4.zip)，安装包与当前联机层源码同步。
 
 ## 联机开发
 
 当前开发分支包含模组协商、稳定 prefab ID 与公共网络生成、普通 fire 输入记录及有条件的带时间镜像执行。作者入口见[公共联机层接入说明](docs/networking.md)。配套 BroMaker 负责框架接入，角色专属状态、技能和伤害由角色作者适配。
 
-已有双端有限验证；开发分支源码与既有 `Release` 包应分别看待。2026-11-07 起主线按公共库与框架收口，不再追加消费者改造。
+已有双端有限验证；当前 2.4.4 安装包包含公共联机层与能力值 `[2]` 的输入修正，验证边界见接入说明。2026-11-07 起主线按公共库与框架收口，不再追加消费者改造。
 
 ## Know Issue
 

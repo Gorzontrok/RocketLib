@@ -21,10 +21,13 @@ public static partial class ShortInputRecordsOffline
         Case("v2-source-times-actual-state-wire-short-press", TimedWire);
         Case("v2-two-presses-one-state-distinct-input-frames", TimedTwo);
         Case("v2-long-held-release-source-duration", TimedHeld);
+        Case("v2-idle-gap-absorbs-frame-quantization", TimedIdleGap);
         Case("v2-duplicate-out-of-order-and-cumulative-jump", TimedDuplicates);
         Case("v2-selected-is-not-mirror-consumed", TimedSelection);
         Case("v2-ordinary-bit-no-duplicate-other-input-unchanged", TimedOrdinary);
         Case("v2-native-and-derived-filters-not-bypassed", TimedFilters);
+        Case("v2-melee-filtered-false-is-not-a-source-release", TimedFilterPhase);
+        Case("v2-late-state-does-not-consume-jump-highfive-rising-edge", TimedPreviousInput);
         Case("v2-normal-reselection-cancels-pending", TimedReselect);
         Case("v2-capability-missing-unknown-late-peer", TimedCapabilities);
         Case("v2-legacy-switch-cancels-no-reenable", TimedLegacy);
@@ -54,7 +57,7 @@ public static partial class ShortInputRecordsOffline
 
     private static ReplayCharacter Mirror(uint nid)
     {
-        TimedCapability(new byte[] { 1 });
+        TimedCapability(new byte[] { 2 });
         return Character<ReplayCharacter>(nid, false);
     }
 
@@ -75,13 +78,54 @@ public static partial class ShortInputRecordsOffline
         int run = code.FindIndex(i => i.Calls(AccessTools.Method(typeof(NetworkObject), "RunSync")));
         Check(run > 0 && code[run - 1].opcode == OpCodes.Dup && code[run + 1].Calls(sync.GetMethod("ApplyMirrorInput", All)),
             "actual native CheckInput injects immediately after virtual RunSync before later filters");
+        Check(code.Count(i => i.Calls(sync.GetMethod("CaptureOwnerInput", All))) == 1, "one owner capture before common filters");
         Check(code.Count(i => i.Calls(sync.GetMethod("ApplyMirrorInput", All))) == 1, "one native execution entry, not one hook per derived override");
         ilEvidence.Add(new { method=original.ToString(), token=original.MetadataToken, originalBody=Convert.ToBase64String(original.GetMethodBody().GetILAsByteArray()), injection=code.Skip(run-1).Take(3).Select(i=>i.ToString()).ToArray(), limitation="transformed original IL, not full Unity CheckInput execution" });
     }
 
+    private static void TimedPreviousInput()
+    {
+        var mirror=Mirror(231);
+        mirror.AddState(TimedFrame(mirror.Nid,1,0,0));Step(mirror,1);
+        mirror.AddState(TimedFrame(mirror.Nid,2,96,0));
+        interp=2;runBaseSync(mirror);
+        Check(mirror.buttonJump && mirror.HighFive,"LateUpdate fixture has selected new jump/highfive");
+        Step(mirror,2);
+        Check(mirror.buttonJump && mirror.HighFive && !mirror.wasButtonJump && !mirror.WasHighFive,"next CheckInput preserves both rising edges");
+        Step(mirror,2.01);
+        Check(mirror.wasButtonJump && mirror.WasHighFive,"held inputs do not repeat rising edges");
+        mirror.AddState(TimedFrame(mirror.Nid,3,0,0));interp=3;runBaseSync(mirror);Step(mirror,3);
+        Check(!mirror.buttonJump && !mirror.HighFive && mirror.wasButtonJump && mirror.WasHighFive,"release uses preceding consumed input despite LateUpdate");
+    }
+
+    private static void TimedFilterPhase()
+    {
+        TimedCapability(new byte[]{2});
+        var source=Character<PhaseSourceCharacter>(230,true);
+        source.Requested=true;now=1f;source.Drive();
+        source.FilterInput=true;now=1.1f;source.Drive();now=1.2f;source.Drive();
+        State filtered=Sample(source);
+        var payload=(byte[])filtered.Values[1];
+        Check(BitConverter.ToUInt64(payload,4)==1 && payload[12]==1,"melee cancellation does not add a raw release");
+        Check(!source.fire && source.Releases==0,"owner native lock filters held fire without ReleaseFire");
+        source.FilterInput=false;now=1.3f;source.Drive();
+        Check(source.fire,"held source resumes after native lock");
+        source.Requested=false;now=1.4f;source.Drive();
+        State released=Sample(source);
+        Check(source.Releases==1,"physical source release runs once");
+        Reset();var mirror=Mirror(230);
+        mirror.AddState(filtered);Step(mirror,1);
+        mirror.FilterInput=true;Step(mirror,1.1);Step(mirror,1.2);
+        Check(!mirror.fire && mirror.Releases==0,"mirror cancellation remains native, without extra release");
+        mirror.FilterInput=false;Step(mirror,1.3);
+        Check(mirror.fire,"mirror held input recovers after lock");
+        mirror.AddState(released);Step(mirror,1.41);
+        Check(!mirror.fire && mirror.Releases==1 && Execution(mirror).MirrorConsumedEdges==2,"mirror physical release is neither lost nor duplicated");
+    }
+
     private static void TimedWire()
     {
-        TimedCapability(new byte[] { 1 });
+        TimedCapability(new byte[] { 2 });
         ProtocolCharacter source = Character<ProtocolCharacter>(201, true);
         now = 10f; source.Requested = true; source.Drive();
         now = 10.03f; source.Requested = false; source.Drive();
@@ -128,6 +172,22 @@ public static partial class ShortInputRecordsOffline
         Check(!mirror.fire && Execution(mirror).LastSourceTime==1.5f && Execution(mirror).LastDeliveryTime==2.5, "release respects encoded 500ms duration and independent clock mapping");
     }
 
+    private static void TimedIdleGap()
+    {
+        ReplayCharacter mirror=Mirror(219);
+        for(int i=0;i<20;i++)
+        {
+            float press=10+i;
+            mirror.AddState(TimedFrame(mirror.Nid,press+0.11f,0,(ulong)(i*2+2),press,press+0.1f));
+            Step(mirror,press+0.023);
+            Check(mirror.fire && Execution(mirror).MirrorConsumedEdges==(ulong)(i*2+1), "new press uses source schedule after idle, without accumulating prior frame overshoot");
+            Step(mirror,press+0.12);
+            Check(mirror.fire, "paired release still preserves the source hold after a quantized press");
+            Step(mirror,press+0.125);
+            Check(!mirror.fire && Execution(mirror).PendingEdges==0, "release commits once and idle can absorb its quantization");
+        }
+    }
+
     private static void TimedDuplicates()
     {
         ReplayCharacter mirror=Mirror(204);
@@ -168,7 +228,7 @@ public static partial class ShortInputRecordsOffline
         mirror.AddState(TimedFrame(mirror.Nid,2,0,2,1f,1.1f));
         Step(mirror,3);
         Check(!mirror.fire && Execution(mirror).MirrorConsumedEdges==1 && !Execution(mirror).FinalFire, "native-style post-RunSync filter clears fire without replay retry or forced tail true");
-        Reset(); TimedCapability(new byte[]{1});
+        Reset(); TimedCapability(new byte[]{2});
         ReplayFilteredCharacter derived=Character<ReplayFilteredCharacter>(208,false);
         derived.AddState(TimedFrame(derived.Nid,2,0,2,1f,1.1f));
         Step(derived,3);
@@ -190,9 +250,9 @@ public static partial class ShortInputRecordsOffline
     {
         ProtocolCharacter source=Character<ProtocolCharacter>(211,true); source.Requested=true; source.Drive();
         Check(!ShortInputSync.CanExecuteTimed && ((byte[])Sample(source).Values[1])[3]==1, "v1 record peer never consents to execution");
-        TimedCapability(new byte[]{2});
-        Check(!ShortInputSync.CanExecuteTimed && ((byte[])Sample(source).Values[1])[3]==1, "unknown execution capability keeps byte-compatible RSI v1");
         TimedCapability(new byte[]{1});
+        Check(!ShortInputSync.CanExecuteTimed && ((byte[])Sample(source).Values[1])[3]==1, "unknown execution capability keeps byte-compatible RSI v1");
+        TimedCapability(new byte[]{2});
         Check(ShortInputSync.CanExecuteTimed && ((byte[])Sample(source).Values[1])[3]==2, "exact execution capability uses new wire version");
         roster=new[]{PID.MyID,new PID(8),new PID(9)};
         Check(!ShortInputSync.CanExecuteTimed && Sample(source).Values.Length==1, "late peer without real manifest keeps original State schema");
@@ -205,7 +265,7 @@ public static partial class ShortInputRecordsOffline
         Check(!Execution(mirror).Active && Execution(mirror).PendingEdges==0, "capability loss cancels pending");
         mirror.AddState(Frame(mirror.Nid,4,16,3)); Step(mirror,5);
         Check(mirror.fire, "ordinary fire resumes without custom forced reset");
-        TimedCapability(new byte[]{1}); mirror.AddState(TimedFrame(mirror.Nid,6,0,4,1f,1.1f,4f,4.1f));
+        TimedCapability(new byte[]{2}); mirror.AddState(TimedFrame(mirror.Nid,6,0,4,1f,1.1f,4f,4.1f));
         Check(!Execution(mirror).Active, "same NID does not replay old presses after capability recovery");
     }
 
@@ -213,7 +273,7 @@ public static partial class ShortInputRecordsOffline
     {
         ReplayCharacter mirror=Character<ReplayCharacter>(213,false);
         mirror.AddState(Frame(mirror.Nid,1,16,1)); Step(mirror,2);
-        TimedCapability(new byte[]{1}); mirror.AddState(TimedFrame(mirror.Nid,3,0,2,1f,1.1f));
+        TimedCapability(new byte[]{2}); mirror.AddState(TimedFrame(mirror.Nid,3,0,2,1f,1.1f));
         Check(!Execution(mirror).Active && Execution(mirror).Cancellation=="ordinary-fire-already-consumed", "late negotiation cannot execute the already ordinary-consumed press again");
     }
 
@@ -251,12 +311,18 @@ public static partial class ShortInputRecordsOffline
 
 public class ReplayCharacter : ProtocolCharacter
 {
+    public bool HighFive { get { return highFive; } }
+    public bool WasHighFive { get { return wasHighFive; } }
     public bool FilterInput;
+    public int Releases;
     [MethodImpl(MethodImplOptions.NoInlining)]
     protected override void CheckInput()
     {
         wasFire=fire;
-        RunSync();
+        wasButtonJump=buttonJump;wasHighFive=highFive;
+        if(IsMine) { base.CheckInput(); CheckWhetherShouldClearInput(); }
+        else RunSync();
+        if(!fire && wasFire) Releases++;
         if(FilterInput) fire=false;
     }
 }
@@ -264,4 +330,18 @@ public sealed class ReplayFilteredCharacter : ReplayCharacter
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     protected override void CheckInput() { base.CheckInput(); InputBits=0; }
+}
+
+
+public sealed class PhaseSourceCharacter : ProtocolCharacter
+{
+    public bool FilterInput;
+    public int Releases;
+    protected override void CheckInput()
+    {
+        wasFire=fire;
+        base.CheckInput();
+        if(!fire && wasFire) Releases++;
+        if(FilterInput)fire=false;
+    }
 }

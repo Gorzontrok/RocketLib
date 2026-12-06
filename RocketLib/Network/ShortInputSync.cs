@@ -62,10 +62,13 @@ namespace RocketLib.Network
             internal NID Key;
             internal PID Owner;
             internal readonly ShortInputLedger Ledger = new ShortInputLedger();
+            internal readonly ShortInputLedger InputLedger = new ShortInputLedger();
             internal readonly TimedInputHistory History = new TimedInputHistory();
             internal readonly TimedInputReplay Replay = new TimedInputReplay();
             internal bool Checking;
             internal bool ApplyingSync;
+            internal bool HasInput;
+            internal short FinalInputBits;
         }
 
         // State owns its immutable metadata, so discarded states need no global side-table.
@@ -88,7 +91,7 @@ namespace RocketLib.Network
             ModNegotiation.OnSessionEnded += EndSession;
             ModNegotiation.OnPlayerLeft += PlayerLeft;
             ModNegotiation.SetExtensionData("RocketLib", Capability, new byte[] { 1 });
-            ModNegotiation.SetExtensionData("RocketLib", ExecutionCapability, new byte[] { 1 });
+            ModNegotiation.SetExtensionData("RocketLib", ExecutionCapability, new byte[] { 2 });
         }
 
         public static bool TryGetExecutionSnapshot(NetworkObject obj, out ShortInputExecutionSnapshot snapshot)
@@ -153,11 +156,12 @@ namespace RocketLib.Network
             if (character.IsMine)
             {
                 track.Ledger.Consume(character.fire);
-                track.History.Capture(track.Ledger.Consumed, Connect.Timef);
             }
             else
             {
                 track.Replay.Complete(character.fire);
+                track.FinalInputBits = character.InputBits;
+                track.HasInput = true;
                 track.Checking = false;
             }
         }
@@ -170,6 +174,9 @@ namespace RocketLib.Network
             if (!CanExecuteTimed && track.Replay.Active) track.Replay.Cancel("execution-capability-lost");
             track.Checking = true;
             track.Replay.Begin();
+            // LateUpdate also applies InputBits. wasJump/wasHighFive must refer
+            // to the preceding consumed CheckInput, not that later state selection.
+            if (track.HasInput && CanExecuteTimed) character.InputBits = track.FinalInputBits;
             // LateUpdate's ordinary setter must not change the previous replay input used by wasFire.
             if (track.Replay.Active) character.fire = track.Replay.FinalFire;
         }
@@ -179,6 +186,17 @@ namespace RocketLib.Network
             Track track;
             if (character.IsMine || !tracks.TryGetValue(character, out track) || !track.Checking || !track.Replay.Active) return;
             character.fire = track.Replay.Prepare(Connect.GetInterpTime(track.Owner));
+        }
+
+        internal static void CaptureOwnerInput(TestVanDammeAnim character)
+        {
+            if (!character.IsHero || !character.IsMine) return;
+            Track track = GetTrack(character);
+            if (track == null) return;
+            // Match ApplyMirrorInput's phase: before common native/derived filters.
+            // A melee-filtered false is not a physical release to replay before melee.
+            track.InputLedger.Consume(character.fire);
+            track.History.Capture(track.InputLedger.Consumed, Connect.Timef);
         }
 
         private static void Forget(NetworkObject obj)
@@ -239,13 +257,17 @@ namespace RocketLib.Network
                 {
                     if (peer == PID.MyID) continue;
                     byte[] value = ModNegotiation.GetExtensionData(peer, "RocketLib", ExecutionCapability);
-                    if (value == null || value.Length != 1 || value[0] != 1) return false;
+                    if (value == null || value.Length != 1 || value[0] != 2) return false;
                 }
                 return true;
             }
         }
 
-        private static void BeginSample() { sampling = CanTransmitRecords; timedSampling = sampling && CanExecuteTimed; }
+        private static void BeginSample()
+        {
+            sampling = CanTransmitRecords;
+            timedSampling = sampling && CanExecuteTimed;
+        }
 
         internal static byte[] Encode(ulong sequence)
         {
@@ -330,8 +352,9 @@ namespace RocketLib.Network
         {
             internal static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
-                int count = 0;
+                int count = 0, captureCount = 0;
                 MethodInfo run = AccessTools.Method(typeof(NetworkObject), "RunSync");
+                MethodInfo clear = AccessTools.Method(typeof(TestVanDammeAnim), "CheckWhetherShouldClearInput");
                 foreach (CodeInstruction instruction in instructions)
                 {
                     bool match = instruction.Calls(run);
@@ -347,8 +370,15 @@ namespace RocketLib.Network
                     }
                     yield return instruction;
                     if (match) yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ShortInputSync), "ApplyMirrorInput"));
+                    if (instruction.Calls(clear))
+                    {
+                        yield return new CodeInstruction(OpCodes.Ldarg_0);
+                        yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ShortInputSync), "CaptureOwnerInput"));
+                        captureCount++;
+                    }
                 }
                 if (count != 1) throw new InvalidOperationException("Expected one RunSync in CheckInput, found " + count);
+                if (captureCount != 1) throw new InvalidOperationException("Expected one owner input filter boundary, found " + captureCount);
             }
         }
 

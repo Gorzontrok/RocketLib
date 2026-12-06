@@ -1,6 +1,8 @@
 # 公共联机层接入说明
 
-适用于当前开发分支的源码。仓库既有 `Release` 包不代表已包含这些改动；使用前须确认所有参与端实际安装的 RocketLib、BroMaker 和角色版本。
+适用于当前 fork 的源码及 `Release/RocketLib-RocketLib-2.4.4.zip`。使用前须确认所有参与端实际安装的 RocketLib、BroMaker 和角色版本。
+
+状态说明：当前源码及 2.4.4 安装包使用时间执行能力 `[2]`，包含过滤前输入采集、按键时序及上一轮输入恢复修正。旧基线 `9172fd5` 的能力值为 `[1]`，混用时不会启用 v2 时间执行。
 
 2026-11-07 主线范围收口为 RocketLib 公共能力与 BroMaker 框架接入。已有消费者用于提供有限复用证据；其他角色的迁移、技能和伤害适配由其作者负责，不作为公共库阶段交付的前置。
 
@@ -56,11 +58,17 @@ RocketLib 在 UMM 正常初始化时安装公共输入接入，角色作者不�
 | --- | --- |
 | 原 State/InputBits | 未具备相应协商能力时保留原路径 |
 | RSI v1 | 所有实际远端支持 `RocketLib/short-input-records=[1]`；记录累计边沿，不新增镜像执行保证 |
-| RSI v2 | 还须全部支持 `RocketLib/short-input-timed-execution=[1]`；携带源边沿时间，在原生过滤路径中按序消费 |
+| RSI v2 | 还须全部支持 `RocketLib/short-input-timed-execution=[2]`；携带公共过滤前的普通fire源边沿时间，在镜像对应过滤前按序消费；原生近战取消和派生过滤仍执行 |
 
-v2 的历史与待消费队列各限 64 沿；短 hold/gap 受接收帧量化，迟到 release 可能拉长持键。窗口缺口、溢出、失效时钟或生命周期中断会取消对应执行，不无限重试。不承诺严格时长、每 press 一发或逐发一致。
+执行能力值2区分采集相位；值1把过滤后的false在镜像过滤前重放，可能将近战取消误作松键。缺少匹配的执行能力时使用 v1；连记录能力也未协商完成时保留原 State。能力值须精确匹配，未知值不按向后兼容处理；没有实际远端时不宣称已具备这些网络能力。
 
-`ShortInputSync.CanTransmitRecords` / `CanExecuteTimed` 查询能力；`TryGetSnapshot` 和 `TryGetExecutionSnapshot` 提供记录、选择、实际消费水位与取消原因。它们是输入观测接口，不是子弹、命中或伤害计数。完整 NID、owner、实例与连接生命周期必须连续；当前不提供同 NID 恢复或 owner 迁移的 epoch 协议。
+`ShortInputSnapshot.ConsumedEdges`仍观察Owner虚CheckInput后的最终fire；v2的ReceivedEdges、SelectedEdges及执行快照MirrorConsumedEdges对应过滤前输入，两种相位的水位不能直接比较。镜像最终fire由执行快照FinalFire另列。
+
+能力值2下，镜像在下一次虚CheckInput之前恢复上一轮已消费InputBits，保证wasJump/wasHighFive等比较使用上轮实际输入；随后原生RunSync仍按当前State和播放时钟选择姿态与输入。拥有端在公共CheckInput的CheckWhetherShouldClearInput调用后采集普通fire，镜像在RunSync后、后续原生过滤前应用到期fire。左右输入沿原生State/InputBits路径处理。LateUpdate的位置插值不变，不传逐帧姿态快照。
+
+v2 的历史与待消费队列各限 64 沿。每个 press 按其源时间安排，只有对应 release 继承该 press 的实际交付延迟，后续 press 不累积前轮延迟；短 hold/gap 仍受接收帧量化，迟到 release 可能拉长持键。窗口缺口、溢出、失效时钟或生命周期中断会取消对应执行，不无限重试。不承诺严格时长、每 press 一发或逐发一致。
+
+`ShortInputSync.CanTransmitRecords` / `CanExecuteTimed` 分别查询记录与时间执行能力；`TryGetSnapshot` 和 `TryGetExecutionSnapshot` 提供记录、选择、实际消费水位与取消原因。它们是输入观测接口，不是子弹、命中或伤害计数。完整 NID、owner、实例与连接生命周期必须连续；当前不提供同 NID 恢复或 owner 迁移的 epoch 协议。
 
 ## 作者自己的事件与结算
 

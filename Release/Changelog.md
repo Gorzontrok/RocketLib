@@ -1,6 +1,7 @@
 ## v2.4.4
-- 同步本机当前部署的 RocketLib DLL 和安装信息，包含本机联机开发改动。
-- 本次仅打包既有部署产物，未重新编译或新增实机验收。
+- 同步公共联机层源码与安装包，时间执行能力更新为 `[2]`，在公共过滤前采集普通开火输入。
+- 修复连续按键的延迟累积，以及 LateUpdate 覆盖上一轮输入导致跳跃、击掌按下边沿丢失的问题。
+- 本轮重新编译并执行输入离线回归；未新增双端实机验收。
 - Fixed error in log on startup when Logs directory doesn't exist.
 - Added an in-game notification overlay that mods can use to show messages.
 

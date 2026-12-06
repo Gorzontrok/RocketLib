@@ -163,9 +163,14 @@ namespace RocketLib.Network
         internal bool Prepare(double sourceNow)
         {
             if (!TimedInputFrame.ValidTime(sourceNow)) { Cancel("invalid-interpolation-clock"); return false; }
-            if (pending.Count == 0 || sourceNow < pending.Peek().Time + shift) return Held;
+            if (pending.Count == 0) return Held;
+            // Anchor each press to its source schedule. Only its paired release
+            // inherits the delivery delay, preserving the source hold. Carrying
+            // every frame's overshoot across later idle gaps caused unbounded lag.
+            double inheritedShift = pending.Peek().Held ? 0 : shift;
+            if (sourceNow < pending.Peek().Time + inheritedShift) return Held;
             candidate = pending.Peek();
-            candidateShift = System.Math.Max(shift, sourceNow - candidate.Time);
+            candidateShift = System.Math.Max(inheritedShift, sourceNow - candidate.Time);
             candidateTime = sourceNow;
             prepared = true;
             return candidate.Held;

@@ -506,7 +506,11 @@ public class ProtocolCharacter : TestVanDammeAnim
     public override bool Equals(object other) { return ReferenceEquals(this, other); }
     public override void SetPosition() { }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    protected override void CheckInput() { InputBits = Requested ? (short)16 : (short)0; }
+    protected override void CheckInput()
+    {
+        InputBits = Requested ? (short)16 : (short)0;
+        typeof(ShortInputSync).GetMethod("CaptureOwnerInput",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{this});
+    }
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void Drive() { CheckInput(); After = InputBits; }
 }
