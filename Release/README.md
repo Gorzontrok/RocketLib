@@ -1,5 +1,7 @@
 # RocketLib
 
+当前 fork 安装包为本机部署版 2.4.4，使用本机已安装的 DLL，包含联机开发改动。联机双方需使用兼容版本；仅安装本包不代表所有第三方模组均已支持联机。本次打包未新增实机验收。
+
 This is a collection of useful tools for modding Broforce.
 
 ## Library Features
