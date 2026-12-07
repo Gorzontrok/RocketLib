@@ -115,5 +115,5 @@ if (bro.IsMine)
 ## 6. When an RPC does nothing
 
 1. An instance `PID.TargetAll` call that doesn't run on the caller either: the target isn't registered there (step 4).
-2. Read the UMM log on the failing client. **RocketLib** logs an exception reading the arguments, checking the method or running it as `[RocketLib] [Exception] [RPC] <method> on <target type>: <exception type> - <message>` (static: `<Namespace.Class>.<method>`), at most once per 60 s per target and exception type. A startup line `[RocketLib] [Warning] <patch name>: Could not find …` means that patch didn't apply on that client.
+2. Read the UMM log on the failing client. **RocketLib** logs an exception reading the arguments, checking the method or running it as `[RocketLib] [Exception] [RPC] <method> on <target type>: <exception type> - <message>` (static: `<Namespace.Class>.<method>`), at most once per 60 s per method, target type and exception type. A startup line `[RocketLib] [Warning] <patch name>: Could not find …` means that patch didn't apply on that client.
 3. Nothing reaches the UMM log when the target isn't registered on the receiver, the method lacks `[AllowedRPC]`, or a static RPC's class can't be resolved (step 2, item 5). A method name the receiver can't find logs `Method <Type>.<name> does not exist.` to Unity's player log.
