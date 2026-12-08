@@ -11,7 +11,7 @@ This is a collection of tools I use in my mods.
 
 ## Installation
 
-* 当前 fork 安装包：[RocketLib 2.4.4](./Release/RocketLib-RocketLib-2.4.4.zip)，安装包与当前联机层源码同步。
+* 当前 fork 安装包：[RocketLib 2.4.4](./Release/RocketLib-RocketLib-2.4.4.zip)，安装包与当前联机层源码同步，包含主菜单重复搜索编辑器对象的修复。
 
 ## 联机开发
 

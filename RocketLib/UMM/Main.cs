@@ -176,10 +176,8 @@ namespace RocketLib.UMM
 
         private static void OnUpdate(UnityModManager.ModEntry modEntry, float dt)
         {
-            if (!LevelEditorGUI.IsActive)
-            {
-                ShowMouseController.ShowMouse = false;
-            }
+            // The native ShowMouse setter ORs requests, so assigning false is a no-op.
+            // Checking LevelEditorGUI.IsActive for it searches missing controllers in menus.
             Cursor.lockState = CursorLockMode.None;
 
             UMM.Mod.Update();
