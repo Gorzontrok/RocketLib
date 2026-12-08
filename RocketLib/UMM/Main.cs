@@ -26,6 +26,8 @@ namespace RocketLib.UMM
 
         private static bool Load(UnityModManager.ModEntry modEntry)
         {
+            StructReturnOrder.Correct(modEntry.Info.Id);
+
             Mod = modEntry;
 
             modEntry.OnToggle = OnToggle;

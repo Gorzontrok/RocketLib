@@ -118,6 +118,7 @@
     <Compile Include="Utils\ModCompatibility.cs" />
     <Compile Include="Utils\ObjectComparer.cs" />
     <Compile Include="Utils\ReferenceScanner.cs" />
+    <Compile Include="Utils\StructReturnOrder.cs" />
     <Compile Include="Utils\RocketLibUtils.cs" />
     <Compile Include="Utils\UnitTypes.cs" />
     <Compile Include="Utils\ResourcesController.cs" />
