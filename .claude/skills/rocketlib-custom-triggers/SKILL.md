@@ -1,6 +1,6 @@
 ---
 name: rocketlib-custom-triggers
-description: Create custom level-editor trigger actions for Broforce mods and custom bros with RocketLib's custom trigger system. Use when the user mentions creating triggers, custom trigger actions, level editor actions, the trigger system, CustomTriggerAction, CustomTriggerActionInfo, LevelStartTriggerAction, CustomTriggerStateManager, or new trigger functionality for mods or custom bros. Applies even when the user doesn't name the skill.
+description: Create custom level-editor trigger actions for Broforce mods and custom bros with RocketLib's custom trigger system. Use when the user mentions creating triggers, custom trigger actions, level editor actions, the trigger system, CustomTriggerAction, CustomTriggerActionInfo, LevelStartTriggerAction, CustomTriggerStateManager, a trigger that never fires in a later level, or new trigger functionality for mods or custom bros. Applies even when the user doesn't name the skill.
 ---
 
 # RocketLib Custom Triggers
@@ -108,3 +108,5 @@ CustomTriggerStateManager.SetDuringLevel<List<MyType>>("MyMod_List", null); // c
 ## 6. Test
 
 In the level editor, add the action from "Modded Actions", configure it, save, and fire the trigger. Errors go to the UMM log (`UMM/Core/Log.txt` in the r2modman profile).
+
+Offline, a trigger whose name, type and bounds match a trigger with `onlyTriggerOnce` set (the editor's "Only Trigger Once Per Play Session") that fired in an earlier level is marked triggered as its level loads, without its actions ever starting, whatever its own setting: `TriggerManager` keeps those fired triggers in a list that a level change never clears, only a pause-menu restart, the F6 debug restart or starting a campaign from the menus. Leave `onlyTriggerOnce` unset only on earlier triggers whose replay does no harm: unset, a trigger fires again each time its level reloads after the players run out of lives. Keep the flag on a cutscene trigger and empty the list after it fires and before the next level loads, as from a custom action the earlier level's exit trigger runs: `HarmonyLib.AccessTools.Method(typeof(TriggerManager), "ClearAlreadyTriggeredTriggerOnceTriggers").Invoke(null, null)`, through reflection since the method is internal. The `RegisterLevelStartAction` and `RegisterLevelEndAction` callbacks run after the next level's triggers load, too late.

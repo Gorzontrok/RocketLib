@@ -5,6 +5,7 @@
 - **Fill children get zero size**: Fill children split what padding, spacing and every Fixed, Percentage and Auto sibling leave along the axis; when nothing is left each gets 0 (or its `MinSize`). Shrink the fixed content or spacing, or give the container more room.
 - **Highlight is the wrong size**: it scales to the element's `ActualSize`, so a Fill button in a grid gets a whole-cell highlight. Use `SizeMode.Fixed`.
 - **Text too small or large**: `FontSize` is in world units; see the sizes under Elements in [MENU_API_REFERENCE.md](MENU_API_REFERENCE.md).
+- **Sizes read from the camera come out up to twice too large in the main menu**: `ZoomInCamera.Start` doubles the main menu camera's orthographic size of 160 and eases it back over the next frames, so code reading it in the `Start` or `OnEnable` of an object created as the menu scene starts gets up to twice the size. FlexMenu containers already use the settled size; in your own code, use 160.
 
 ## Navigation
 

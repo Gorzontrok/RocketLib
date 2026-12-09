@@ -1,6 +1,6 @@
 ---
 name: rocketlib-networking
-description: How to make a Broforce mod's code work in multiplayer through the game's RPC system with RocketLib installed — calling a static or instance method on every client with `Networking.RPC` and `[AllowedRPC]`, registering an RPC target in the game's `Registry` under the same NID on every client, spawning networked objects with `Networking.Instantiate` from the owner only, the prefab list's index addressing, and what RocketLib's network patches change (private base-class RPC methods, null arguments, logged RPC failures). Use when a modder asks how to sync something across players, run code on all clients or other clients, send an RPC, use `AllowedRPC`, `RpcSignature`, `PID.TargetAll`/`TargetOthers`, `NID`, `Registry.RegisterObject`, `IsMine`, `InstantiationController.PrefabList`, or networked spawning; when a mod feature works offline or for the host but not for other players; or when an RPC does nothing or the log shows an `[RPC]` line. Applies even when the user names neither RocketLib nor the skill.
+description: Make a Broforce mod work in multiplayer through the game's RPC system with RocketLib installed — calling a static or instance method on every client with `Networking.RPC` and `[AllowedRPC]`, registering an RPC target in the game's `Registry` under one NID on every client, spawning networked objects with `Networking.Instantiate` from the owner only, destroying shared units on every game, and what RocketLib's network patches change (private base-class RPC methods, null arguments, logged RPC failures). Use when a modder asks how to sync something across players, run code on other clients, send an RPC, use `RpcSignature`, `PID.TargetAll`/`TargetOthers`, `NID`, `Registry.RegisterObject`, `IsMine`, `InstantiationController.PrefabList` or `DestroyNetworked`; when a mod feature works offline or for the host but not other players, or a unit is gone, hurt or dead on one player's game only; or when an RPC does nothing or the log shows an `[RPC]` line. Applies even when the user names neither RocketLib nor the skill.
 ---
 
 # RocketLib Networking
@@ -95,7 +95,7 @@ namespace MyMod
 
 1. Call `Networking.Networking.Instantiate(prefab, position, rotation)` (or `InstantiateBuffered`) on the owner only; each call spawns on every client.
 2. The prefab's GameObject must be in `InstantiationController.PrefabList`, which the spawn sends by index; otherwise `Instantiate` returns `null` silently.
-3. For a mod prefab, call `InstantiationController.PrefabList.Add(prefab.gameObject)` (the GameObject, not the component; the list is `null` until the game's resources load), with the same prefabs in the same order on every client before any spawn. A mismatched index spawns nothing or the wrong object on the receiver.
+3. For a mod prefab, call `InstantiationController.PrefabList.Add(prefab.gameObject)` (the GameObject, not the component) once `TFBGames.Systems.GameSystems.ResourceManager.AllPersistentAssetsLoaded` is true, with the same prefabs in the same order on every client before any spawn. A mismatched index spawns nothing or the wrong object on the receiver.
 4. Keep the prefab's components the same and in the same order on every client: component NIDs are numbered by position.
 5. Set the spawned object up with instance RPCs from the owner after the spawn, never from its `Awake`, which runs before it has a NID. RPCs run in arrival order, except `immediate: true` ones, which can overtake.
 
@@ -112,8 +112,15 @@ if (bro.IsMine)
 }
 ```
 
-## 6. When an RPC does nothing
+## 6. Destroy a shared unit
+
+- `Object.Destroy` on a `Mook` removes only your game's copy, and on another unit reaches the other games only when its `SyncDestroy` is set or its owner has syncing on. Call `NetworkObject.DestroyNetworked()` on the owner instead.
+- To replace a hero that `Player.InstantiateHero` spawned (buffered), destroy it with `InstantiationController.Destroy_Networked`: hero prefabs leave `SyncDestroy` off, so a local destroy reaches the other games only while that bro's syncing is on, from the owner's first move after spawning until the bro dies.
+- Where the game destroys a bro on every game itself, as `HeroController.ChangeBro` and `DropoutRPC` do to their own copy of `players[n].character`, add no networked destroy of it.
+
+## 7. When an RPC does nothing or clients disagree
 
 1. An instance `PID.TargetAll` call that doesn't run on the caller either: the target isn't registered there (step 4).
 2. Read the UMM log on the failing client. **RocketLib** logs an exception reading the arguments, checking the method or running it as `[RocketLib] [Exception] [RPC] <method> on <target type>: <exception type> - <message>` (static: `<Namespace.Class>.<method>`), at most once per 60 s per method, target type and exception type. A startup line `[RocketLib] [Warning] <patch name>: Could not find …` means that patch didn't apply on that client.
 3. Nothing reaches the UMM log when the target isn't registered on the receiver, the method lacks `[AllowedRPC]`, or a static RPC's class can't be resolved (step 2, item 5). A method name the receiver can't find logs `Method <Type>.<name> does not exist.` to Unity's player log.
+4. A non-hero unit that loses health or dies on a game that doesn't own it while the owner's copy lives: that copy runs its own damage and physics. `TestVanDammeAnim.Damage` subtracts a non-hero's health on every game (a hero's only on the owner), and a copy whose position a mod syncs from the owner keeps building gravity between sync updates up to `maxFallSpeed`, past a `Mook`'s fall-death speed.
