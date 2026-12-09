@@ -17,8 +17,6 @@ namespace RocketLib.UMM
 
         private static bool compatibilityChecked;
 
-        private static readonly FieldInfo gameModeControllerInstance = AccessTools.Field(typeof(GameModeController), "instance");
-
         private static Loggers.ILogger Logger
         {
             get => RocketMain.Logger;
@@ -193,11 +191,6 @@ namespace RocketLib.UMM
                 }
             }
 
-            // LevelEditorGUI.IsActive searches the scene for a GameModeController when none is cached.
-            if ((LevelEditorGUI.Instance == null && (GameModeController)gameModeControllerInstance.GetValue(null) == null) || !LevelEditorGUI.IsActive)
-            {
-                ShowMouseController.ShowMouse = false;
-            }
             Cursor.lockState = CursorLockMode.None;
 
             UMM.Mod.Update();
