@@ -28,5 +28,5 @@ This is a collection of useful tools for modding Broforce.
 
 ## Links
 
-- [Source Code](https://github.com/Gorzontrok/RocketLib)
+- [Source Code](https://github.com/Broforce-Modding/RocketLib)
 - [Check my other mods](https://github.com/Gorzontrok/Mods-Broforce)

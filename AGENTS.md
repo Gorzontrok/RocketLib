@@ -4,11 +4,11 @@ RocketLib is a Unity Mod Manager mod that BroMaker and other Broforce mods use a
 
 A RocketLib feature is added, kept or removed on whether it is useful for writing mods: judge it by what a mod could do with it, never by which mods exist today or what they use.
 
-What a RocketLib change breaks is a different question: settle it by searching the repos that build on RocketLib ([Bro-Maker](https://github.com/Gorzontrok/Bro-Maker), [BroforceMods](https://github.com/alexneargarder/BroforceMods), [Mods-Broforce](https://github.com/Gorzontrok/Mods-Broforce), [CustomBros](https://github.com/Gorzontrok/CustomBros), [BroforceOverhaulProject](https://github.com/Gorzontrok/BroforceOverhaulProject)), never by supposing a mod that isn't among them. Also run `make compat-check`, which names the published Thunderstore mods the build breaks, including breaks a source search misses: an added optional parameter, a changed return type or a field turned property can compile from source but leave a DLL built before it referencing a member that no longer exists.
+What a RocketLib change breaks is a different question: settle it by searching the repos that build on RocketLib ([Bro-Maker](https://github.com/Broforce-Modding/Bro-Maker), [BroforceMods](https://github.com/alexneargarder/BroforceMods), [Mods-Broforce](https://github.com/Gorzontrok/Mods-Broforce), [CustomBros](https://github.com/Gorzontrok/CustomBros), [BroforceOverhaulProject](https://github.com/Gorzontrok/BroforceOverhaulProject)), never by supposing a mod that isn't among them. Also run `make compat-check`, which names the published Thunderstore mods the build breaks, including breaks a source search misses: an added optional parameter, a changed return type or a field turned property can compile from source but leave a DLL built before it referencing a member that no longer exists.
 
 A change to RocketLib's public API or behavior updates, in the same change, any [BroforceMods wiki](https://github.com/alexneargarder/BroforceMods/wiki) page documenting it.
 
-`Scripts/BroforceModBuild.targets`, `Scripts/Makefile.common`, `Scripts/BroforceMods.DotSettings`, `.editorconfig` and `LocalBroforcePath.example.props` are synced from [Broforce-Templates](https://github.com/alexneargarder/Broforce-Templates): edit them there, never here. Build-system facts: [Broforce-Templates' `Scripts/AGENTS.md`](https://github.com/alexneargarder/Broforce-Templates/blob/master/Scripts/AGENTS.md).
+`Scripts/BroforceModBuild.targets`, `Scripts/Makefile.common`, `Scripts/BroforceMods.DotSettings`, `.editorconfig` and `LocalBroforcePath.example.props` are synced from [Broforce-Templates](https://github.com/Broforce-Modding/Broforce-Templates): edit them there, never here. Build-system facts: [Broforce-Templates' `Scripts/AGENTS.md`](https://github.com/Broforce-Modding/Broforce-Templates/blob/master/Scripts/AGENTS.md).
 
 Install RocketLib only through its build (`make build`), never by copying a DLL by hand.
 
@@ -28,7 +28,7 @@ Install RocketLib only through its build (`make build`), never by copying a DLL 
 
 - Before reporting a game run, account for every crash, error, exception and BroMaker Issues entry its log holds: trace it to its cause in source, or show it in a vanilla or default-branch run of the same steps.
 - Never crash the game on purpose, or drive it with a load normal play doesn't produce.
-- A change a player meets in game is done once every new UMM log line is fixed or explained and each scenario script [unity-inspector-mcp's `script-format.md`](https://github.com/alexneargarder/unity-inspector-mcp/blob/master/.claude/skills/unity-inspector-test-scripts/references/script-format.md) names for it has passed on the final build or on an earlier build whose difference from the final one changes nothing that script builds or runs.
+- A change a player meets in game is done once every new UMM log line is fixed or explained and each scenario script [unity-inspector-mcp's `script-format.md`](https://github.com/Broforce-Modding/unity-inspector-mcp/blob/master/.claude/skills/unity-inspector-test-scripts/references/script-format.md) names for it has passed on the final build or on an earlier build whose difference from the final one changes nothing that script builds or runs.
 
 ## Code style
 

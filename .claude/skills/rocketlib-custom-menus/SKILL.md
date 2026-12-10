@@ -42,4 +42,4 @@ Start from the chosen type's class and registration (`SimpleSubmenu` needs neith
 - [references/MENU_API_REFERENCE.md](references/MENU_API_REFERENCE.md): read for any container, element or size-mode detail, `FlexMenu.Show` options, transitions, the return target for menus that launch levels, placement order, or the item names of each game menu.
 - [references/MENU_TROUBLESHOOTING.md](references/MENU_TROUBLESHOOTING.md): read when layout, navigation or visuals misbehave, or to debug a menu live.
 
-RocketLib's own example menus are in [RocketLib/Menus/Tests](https://github.com/Gorzontrok/RocketLib/tree/main/RocketLib/Menus/Tests); they appear in the main menu and MOD OPTIONS when "RocketLib Debugging" is on in RocketLib's UMM settings.
+RocketLib's own example menus are in [RocketLib/Menus/Tests](https://github.com/Broforce-Modding/RocketLib/tree/main/RocketLib/Menus/Tests); they appear in the main menu and MOD OPTIONS when "RocketLib Debugging" is on in RocketLib's UMM settings.

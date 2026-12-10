@@ -2,7 +2,7 @@
 
 [Thunderstore Page](https://thunderstore.io/c/broforce/p/RocketLib/RocketLib/)  
 [Guides](https://github.com/alexneargarder/BroforceMods/wiki/RocketLib) for each feature are on the BroforceMods wiki.  
-If you're new to Broforce modding, start with the [getting started guide](https://github.com/alexneargarder/Broforce-Templates/blob/master/ONBOARDING.md).  
+If you're new to Broforce modding, start with the [getting started guide](https://github.com/Broforce-Modding/Broforce-Templates/blob/master/ONBOARDING.md).  
 The `release` branch is always the version on Thunderstore, so use it if you want to build against or patch that version. `main` can have changes that aren't released yet.  
 This is a collection of tools I use in my mods.
 

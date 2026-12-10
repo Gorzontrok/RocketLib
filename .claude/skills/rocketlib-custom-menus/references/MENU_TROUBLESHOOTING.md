@@ -19,7 +19,7 @@ Explicit `NavigateUp`/`Down`/`Left`/`Right` overrides win and are one-way: set b
 
 `EnableDebugOutput = true` (in the constructor) makes each vertical and horizontal container log its space.
 
-With the [Unity Inspector MCP server](https://github.com/alexneargarder/unity-inspector-mcp), the `menu-tweaker` script edits the open menu's elements live (properties: `Width`, `Height`, `FontSize`, `Text`, `Padding`, `Spacing`, `WidthMode`, `HeightMode`, `Visible`):
+With the [Unity Inspector MCP server](https://github.com/Broforce-Modding/unity-inspector-mcp), the `menu-tweaker` script edits the open menu's elements live (properties: `Width`, `Height`, `FontSize`, `Text`, `Padding`, `Spacing`, `WidthMode`, `HeightMode`, `Visible`):
 
 ```
 execute_script menu-tweaker elementName=*                              // list elements
